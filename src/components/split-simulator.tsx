@@ -1,45 +1,46 @@
 "use client";
 
-import { useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ASSET_PRESETS, CATEGORY_COPY, SIMULATOR_HORIZON, SIMULATOR_VALUE } from "@/lib/catalog";
-import { TIER1_SPLIT_BPS, TIER1_WITHDRAWAL_FEE_BPS } from "@/lib/constants";
+import { LIFETIME_DEPOSIT_MULTIPLE, TIER1_SPLIT_BPS, TIER1_WITHDRAWAL_FEE_BPS } from "@/lib/constants";
 import { formatBps, formatBpsShort, formatMoney, nairaToKobo } from "@/lib/format";
 import { planReserve, reserveTargetBps, settlementFee, type ReserveCategory } from "@/lib/settlement";
-import { Card, cx, Money } from "./ui";
+import { Card, cx, MetricRow, Segmented, StatusDot } from "./ui/primitives";
 
+/**
+ * The reserve-sizing calculator. The first interactive thing on the page:
+ * the merchant puts in their own asset and sees the split come back.
+ */
 export function SplitSimulator() {
-  const valueId = useId();
-  const horizonId = useId();
   const [valueNaira, setValueNaira] = useState<number>(SIMULATOR_VALUE.initial);
   const [category, setCategory] = useState<ReserveCategory>("movable");
   const [months, setMonths] = useState<number>(SIMULATOR_HORIZON.initial);
 
   const value = nairaToKobo(valueNaira);
   const plan = useMemo(() => planReserve(value, category, months), [value, category, months]);
-  const horizonTier1 = plan.monthlyTier1 * months;
-  const horizonTier2 = plan.monthlyTier2 * months;
   const tier2Bps = 10_000 - TIER1_SPLIT_BPS;
+  const monthsLabel = `${months} ${months === 1 ? "month" : "months"}`;
 
   return (
-    <Card className="overflow-hidden" aria-labelledby="sim-title">
-      <div className="grid lg:grid-cols-[1.1fr_1fr]">
-        <div className="space-y-7 border-b border-hairline p-5 sm:p-7 lg:border-r lg:border-b-0">
-          <div>
-            <p className="label">Split simulator</p>
-            <h3 id="sim-title" className="mt-1 text-lg font-semibold tracking-tight">
-              What would your reserve look like?
-            </h3>
-          </div>
+    <Card aria-labelledby="sim-title" className="self-start">
+      <div className="p-5 sm:p-7">
+        <p className="eyebrow">Reserve sizing</p>
+        <h2 id="sim-title" className="mt-1 text-[15px] font-semibold tracking-[-0.02em]">
+          Put in the thing your business runs on
+        </h2>
 
+        <div className="mt-5 space-y-5">
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={valueId} className="text-sm font-medium">
+              <label htmlFor="sim-value-input" className="eyebrow">
                 Replacement value
               </label>
-              <Money kobo={value} className="text-xl font-medium" testId="sim-value" />
+              <span className="tabular text-[13px] font-medium" data-testid="sim-value">
+                {formatMoney(value)}
+              </span>
             </div>
             <input
-              id={valueId}
+              id="sim-value-input"
               type="range"
               min={SIMULATOR_VALUE.min}
               max={SIMULATOR_VALUE.max}
@@ -48,13 +49,13 @@ export function SplitSimulator() {
               onChange={(e) => setValueNaira(Number(e.target.value))}
               aria-valuetext={formatMoney(value)}
               data-testid="sim-value-slider"
-              className="mt-3 h-10 w-full cursor-pointer"
+              className="temi-range mt-1"
             />
-            <div className="flex justify-between text-xs text-muted">
-              <Money kobo={nairaToKobo(SIMULATOR_VALUE.min)} />
-              <Money kobo={nairaToKobo(SIMULATOR_VALUE.max)} />
+            <div className="flex justify-between text-[9.5px] text-slate-soft">
+              <span className="tabular">{formatMoney(nairaToKobo(SIMULATOR_VALUE.min))}</span>
+              <span className="tabular">{formatMoney(nairaToKobo(SIMULATOR_VALUE.max))}</span>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2" role="group" aria-label="Preset assets">
+            <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Preset assets">
               {ASSET_PRESETS.map((preset) => {
                 const active = value === preset.value && category === preset.category;
                 return (
@@ -68,123 +69,102 @@ export function SplitSimulator() {
                     aria-pressed={active}
                     data-testid={`sim-preset-${preset.id}`}
                     className={cx(
-                      "min-h-10 rounded-full border px-3.5 text-sm transition-colors",
-                      active ? "border-ink bg-ink text-surface" : "border-hairline bg-surface text-ink hover:border-ink/40",
+                      "focus-ring min-h-10 rounded-chip border px-2.5 text-[11.5px] transition-colors duration-150",
+                      active ? "border-ink bg-ink text-paper" : "border-hairline-strong bg-card text-slate-strong hover:bg-ink/[0.04]",
                     )}
                   >
-                    {preset.label} · <span className="num">{formatMoney(preset.value)}</span>
+                    {preset.label} · <span className="tabular">{formatMoney(preset.value)}</span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <fieldset>
-            <legend className="text-sm font-medium">Category</legend>
-            <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              {(Object.keys(CATEGORY_COPY) as ReserveCategory[]).map((key) => {
-                const active = category === key;
-                return (
-                  <label
-                    key={key}
-                    className={cx(
-                      "flex cursor-pointer flex-col gap-1 rounded-control border p-3.5 transition-colors has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ink",
-                      active ? "border-ink bg-ink/[0.03]" : "border-hairline hover:border-ink/30",
-                    )}
-                  >
-                    <input
-                      type="radio"
-                      name="category"
-                      value={key}
-                      checked={active}
-                      onChange={() => setCategory(key)}
-                      className="sr-only"
-                      data-testid={`sim-category-${key}`}
-                    />
-                    <span className="flex items-baseline justify-between gap-2 text-sm font-medium">
-                      {CATEGORY_COPY[key].title}
-                      <span className="num text-muted">{formatBpsShort(reserveTargetBps(key))}</span>
-                    </span>
-                    <span className="text-xs leading-5 text-muted">{CATEGORY_COPY[key].reason}</span>
-                  </label>
-                );
-              })}
+          <div>
+            <p className="eyebrow">Category</p>
+            <div className="mt-1.5">
+              <Segmented
+                label="Category"
+                value={category}
+                onChange={setCategory}
+                options={(Object.keys(CATEGORY_COPY) as ReserveCategory[]).map((key) => ({
+                  id: key,
+                  label: `${key === "movable" ? "Machinery" : "Property"} · ${formatBpsShort(reserveTargetBps(key))}`,
+                  testId: `sim-category-${key}`,
+                }))}
+              />
             </div>
-          </fieldset>
+            <p className="mt-1.5 text-[11px] leading-snug text-slate-strong">
+              {CATEGORY_COPY[category].title}. {CATEGORY_COPY[category].reason}
+            </p>
+          </div>
 
           <div>
             <div className="flex items-baseline justify-between gap-3">
-              <label htmlFor={horizonId} className="text-sm font-medium">
+              <label htmlFor="sim-horizon-input" className="eyebrow">
                 Funding horizon
               </label>
-              <span className="num text-xl font-medium" data-testid="sim-months">
-                {months} {months === 1 ? "month" : "months"}
+              <span className="tabular text-[13px] font-medium" data-testid="sim-months">
+                {monthsLabel}
               </span>
             </div>
             <input
-              id={horizonId}
+              id="sim-horizon-input"
               type="range"
               min={SIMULATOR_HORIZON.min}
               max={SIMULATOR_HORIZON.max}
               step={1}
               value={months}
               onChange={(e) => setMonths(Number(e.target.value))}
-              aria-valuetext={`${months} months`}
+              aria-valuetext={monthsLabel}
               data-testid="sim-horizon-slider"
-              className="mt-3 h-10 w-full cursor-pointer"
+              className="temi-range mt-1"
             />
+            <div className="flex justify-between text-[9.5px] text-slate-soft">
+              <span className="tabular">{SIMULATOR_HORIZON.min} month</span>
+              <span className="tabular">{SIMULATOR_HORIZON.max} months</span>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div className="flex flex-col gap-6 bg-paper/50 p-5 sm:p-7">
-          <div>
-            <p className="label">Reserve target · {formatBpsShort(reserveTargetBps(category))} of value</p>
-            <Money kobo={plan.target} className="mt-1 block text-3xl font-medium tracking-tight" testId="sim-target" />
-          </div>
-          <div>
-            <p className="label">Monthly contribution</p>
-            <Money kobo={plan.monthly} className="mt-1 block text-2xl font-medium" testId="sim-monthly" />
-            <div className="mt-4 flex h-2.5 overflow-hidden rounded-full bg-hairline" aria-hidden>
-              <div className="bg-ink" style={{ width: `${TIER1_SPLIT_BPS / 100}%` }} />
-              <div className="bg-moss" style={{ width: `${tier2Bps / 100}%` }} />
-            </div>
-            <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-              <div>
-                <dt className="flex items-center gap-1.5 text-muted">
-                  <span className="size-2 rounded-full bg-ink" aria-hidden /> Tier 1 · yours · {formatBpsShort(TIER1_SPLIT_BPS)}
-                </dt>
-                <dd>
-                  <Money kobo={plan.monthlyTier1} className="font-medium" testId="sim-monthly-tier1" />
-                </dd>
-              </div>
-              <div>
-                <dt className="flex items-center gap-1.5 text-muted">
-                  <span className="size-2 rounded-full bg-moss" aria-hidden /> Tier 2 · mutual · {formatBpsShort(tier2Bps)}
-                </dt>
-                <dd>
-                  <Money kobo={plan.monthlyTier2} className="font-medium" testId="sim-monthly-tier2" />
-                </dd>
-              </div>
-            </dl>
-          </div>
-          <div className="mt-auto divide-y divide-hairline border-t border-hairline text-sm">
-            <p className="flex justify-between gap-3 py-2.5">
-              <span className="text-muted">Yours after {months} {months === 1 ? "month" : "months"}</span>
-              <Money kobo={horizonTier1} testId="sim-horizon-tier1" />
-            </p>
-            <p className="flex justify-between gap-3 py-2.5">
-              <span className="text-muted">Paid into the mutual buffer</span>
-              <Money kobo={horizonTier2} testId="sim-horizon-tier2" />
-            </p>
-            <p className="flex justify-between gap-3 py-2.5">
-              <span className="text-muted">Fee to withdraw your Tier 1</span>
-              <span className="num" data-testid="sim-withdraw-fee">{formatBps(TIER1_WITHDRAWAL_FEE_BPS)}</span>
-            </p>
-            <p className="flex justify-between gap-3 py-2.5">
-              <span className="text-muted">Fee on a loss your Tier 1 covers</span>
-              <Money kobo={settlementFee(0)} testId="sim-tier1-claim-fee" />
-            </p>
-          </div>
+      <div className="border-t border-hairline bg-paper-raised p-5 sm:p-7">
+        <p className="eyebrow">Reserve target · {formatBpsShort(reserveTargetBps(category))} of value</p>
+        <p className="tabular mt-1 text-[30px] leading-none font-medium tracking-[-0.03em]" data-testid="sim-target">
+          {formatMoney(plan.target)}
+        </p>
+        <div className="mt-4 flex h-1.5 overflow-hidden rounded-dot bg-hairline" aria-hidden>
+          <div className="bg-ink" style={{ width: `${TIER1_SPLIT_BPS / 100}%` }} />
+          <div className="bg-moss" style={{ width: `${tier2Bps / 100}%` }} />
+        </div>
+        <div className="mt-3">
+          <MetricRow label="Monthly contribution" value={<span data-testid="sim-monthly">{formatMoney(plan.monthly)}</span>} strong />
+          <MetricRow
+            label={
+              <span className="flex items-center gap-1.5">
+                <span className="inline-block size-1.5 rounded-dot bg-ink" aria-hidden /> Tier 1 · yours · {formatBpsShort(TIER1_SPLIT_BPS)}
+              </span>
+            }
+            value={<span data-testid="sim-monthly-tier1">{formatMoney(plan.monthlyTier1)}</span>}
+          />
+          <MetricRow
+            label={
+              <span className="flex items-center gap-1.5">
+                <StatusDot tone="moss" /> Tier 2 · mutual · {formatBpsShort(tier2Bps)}
+              </span>
+            }
+            value={<span data-testid="sim-monthly-tier2">{formatMoney(plan.monthlyTier2)}</span>}
+            tone="moss"
+          />
+          <div className="my-1.5 border-t border-hairline" />
+          <MetricRow label={`Yours after ${monthsLabel}`} value={<span data-testid="sim-horizon-tier1">{formatMoney(plan.monthlyTier1 * months)}</span>} />
+          <MetricRow label="Paid into the mutual buffer" value={<span data-testid="sim-horizon-tier2">{formatMoney(plan.monthlyTier2 * months)}</span>} />
+          <MetricRow
+            label={`Mutual claim ceiling · ${LIFETIME_DEPOSIT_MULTIPLE}× deposits`}
+            value={formatMoney(LIFETIME_DEPOSIT_MULTIPLE * plan.monthly * months)}
+          />
+          <MetricRow label="Fee to withdraw your Tier 1" value={<span data-testid="sim-withdraw-fee">{formatBps(TIER1_WITHDRAWAL_FEE_BPS)}</span>} tone="moss" />
+          <MetricRow label="Fee on a loss your Tier 1 covers" value={<span data-testid="sim-tier1-claim-fee">{formatMoney(settlementFee(0))}</span>} tone="moss" />
         </div>
       </div>
     </Card>
