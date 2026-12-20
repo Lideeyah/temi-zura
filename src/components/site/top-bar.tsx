@@ -28,7 +28,6 @@ export function Footer() {
         <p>
           Tèmi · Yorùbá for <em>mine</em> · Zura Hack Beta Edition, Fintech and Payments
         </p>
-        <p>Sandbox build. Payments run on Paystack test mode; no real money moves.</p>
       </div>
     </footer>
   );
