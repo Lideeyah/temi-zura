@@ -9,7 +9,6 @@ import type { Merchant } from "@/lib/demo/seed";
 import { NG_BANKS, NUBAN_LENGTH, type RailErrorResponse, type WithdrawResponse } from "@/lib/rail/types";
 import { SettlementError, withdrawTier1 } from "@/lib/settlement";
 import { Button, Field, ICON, MetricRow, Money, Notice, Segmented, Select, TextInput } from "../ui/primitives";
-import { SandboxLabel } from "./sandbox-label";
 
 type Destination = "in-app" | "bank";
 type Outcome = { amount: number; fee: number; mode: "in-app" | "bank"; note: string };
@@ -140,7 +139,6 @@ export function WithdrawPanel({ merchant }: { merchant: Merchant }) {
 
       {destination === "bank" ? (
         <div className="space-y-3">
-          <SandboxLabel />
           <Field label="Bank">
             <Select value={bankCode} onChange={(e) => setBankCode(e.target.value)}>
               {NG_BANKS.map((b) => (
@@ -153,7 +151,7 @@ export function WithdrawPanel({ merchant }: { merchant: Merchant }) {
           <Field
             label="Account number"
             suffix={`${accountNumber.length}/${NUBAN_LENGTH}`}
-            hint="Tries a real Paystack transfer. If transfers are not enabled on this account, the withdrawal settles in-app and the ledger says so."
+            hint="Sent by Paystack transfer. If the transfer cannot be sent, the withdrawal settles in-app and the ledger shows it."
           >
             <TextInput
               inputMode="numeric"

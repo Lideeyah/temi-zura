@@ -32,7 +32,7 @@ export class DepositRequestError extends Error {
 export function depositAmountError(amount: unknown): string | null {
   if (typeof amount !== "number" || !Number.isSafeInteger(amount)) return "The amount must be a whole number of kobo.";
   if (amount < MIN_DEPOSIT_KOBO) return "The smallest deposit is ₦100.";
-  if (amount > MAX_DEPOSIT_KOBO) return "The largest deposit in the sandbox is ₦5,000,000.";
+  if (amount > MAX_DEPOSIT_KOBO) return "The largest single deposit is ₦5,000,000.";
   return null;
 }
 
@@ -48,7 +48,7 @@ export function buildBankTransferCharge(input: { merchantId: string; email: stri
     amount: input.amount,
     currency: "NGN",
     bank_transfer: { account_expires_at: new Date(now.getTime() + DEPOSIT_WINDOW_MINUTES * 60_000).toISOString() },
-    metadata: { merchantId: input.merchantId, source: "temi-sandbox" },
+    metadata: { merchantId: input.merchantId, source: "temi" },
   };
 }
 

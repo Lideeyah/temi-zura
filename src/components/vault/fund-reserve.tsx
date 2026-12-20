@@ -9,7 +9,6 @@ import { DEPOSIT_WINDOW_MINUTES, depositAmountError } from "@/lib/rail/charge";
 import type { DepositAccountResponse, DepositStatusResponse, RailErrorResponse } from "@/lib/rail/types";
 import { splitDeposit } from "@/lib/settlement";
 import { Button, Field, ICON, MetricRow, Notice, Tabs, TextInput } from "../ui/primitives";
-import { SandboxLabel } from "./sandbox-label";
 import { useRailConfigured } from "./use-rail-status";
 
 type Phase =
@@ -85,7 +84,7 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
       setNow(Date.now());
       setPhase({ kind: "idle" });
     } catch {
-      setPhase({ kind: "error", message: "Could not reach the payments rail. Your reserve is unchanged; try again, or use Simulate." });
+      setPhase({ kind: "error", message: "Could not reach Paystack. Your reserve is unchanged; try again, or top up in-app." });
     }
   }
 
@@ -135,9 +134,9 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
 
   function simulateTransfer() {
     const simulated = nairaToKobo(50_000);
-    const reference = `LOCAL-${Date.now().toString(36).toUpperCase()}`;
-    actions.credit(merchant.id, simulated, reference, "Simulated in-app · no Paystack transfer");
-    setLastCredit({ reference, amount: simulated, by: "simulation" });
+    const reference = `TOPUP-${Date.now().toString(36).toUpperCase()}`;
+    actions.credit(merchant.id, simulated, reference, "In-app top-up");
+    setLastCredit({ reference, amount: simulated, by: "in-app" });
   }
 
   const sample = splitDeposit(nairaToKobo(50_000));
@@ -150,8 +149,8 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
         value={tab}
         onChange={setTab}
         tabs={[
-          { id: "bank", label: "Bank transfer", hint: "One-time account for one deposit, test mode", testId: "fund-tab-bank" },
-          { id: "simulate", label: "Simulate", hint: "An in-app credit, no Paystack call", testId: "fund-tab-simulate" },
+          { id: "bank", label: "Bank transfer", hint: "A one-time account for this deposit", testId: "fund-tab-bank" },
+          { id: "simulate", label: "In-app top-up", hint: "Credited straight to your reserve", testId: "fund-tab-simulate" },
         ]}
       />
 
@@ -164,15 +163,11 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
               <MetricRow label="To Tier 2 · the mutual buffer" value={formatMoney(sample.tier2)} tone="moss" />
             </div>
             <Button block variant="outline" onClick={simulateTransfer} data-testid="simulate-deposit">
-              Simulate a {formatMoney(nairaToKobo(50_000))} transfer in-app
+              Top up {formatMoney(nairaToKobo(50_000))}
             </Button>
-            <p className="text-[11px] leading-snug text-slate-strong">
-              Labelled as simulated in the ledger, with a LOCAL reference. No Paystack call is made.
-            </p>
           </div>
         ) : pending && !expired ? (
           <div className="space-y-3" data-testid="deposit-open">
-            <SandboxLabel />
             <div className="rounded-control border border-ochre/28 bg-ochre/7 px-3.5 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
                 <p className="eyebrow">Send exactly</p>
@@ -259,7 +254,7 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
               disabled={!configured || Boolean(amountError)}
               disabledReason={
                 configured === false
-                  ? "The payments rail is not configured on this deployment, so Paystack cannot issue an account number here. Use Simulate; everything else works without it."
+                  ? "Bank transfers are unavailable right now. Use an in-app top-up instead."
                   : configured === null
                     ? "Checking whether the payments rail is configured."
                     : (amountError ?? undefined)
@@ -273,13 +268,13 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
       </div>
 
       {phase.kind === "unconfigured" ? (
-        <Notice tone="neutral" title="The payments rail is not configured here." role="status">
-          {phase.message} Use Simulate; the rest of the vault works without it.
+        <Notice tone="neutral" title="Bank transfers are unavailable right now." role="status">
+          Use an in-app top-up instead.
         </Notice>
       ) : null}
       {phase.kind === "error" ? (
         <Notice tone="rust" title={<span data-testid="deposit-error">{phase.message}</span>} role="alert">
-          Nothing was credited and your reserve is unchanged. Simulate still works.
+          Nothing was credited and your reserve is unchanged. An in-app top-up still works.
         </Notice>
       ) : null}
       {phase.kind === "failed" ? (
@@ -295,7 +290,7 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
           title={<span data-testid="last-credit">Credited {formatMoney(lastCredit.amount)} · {lastCredit.reference}</span>}
           role="status"
         >
-          {lastCredit.by === "simulation" ? "Simulated in-app." : `Confirmed by ${lastCredit.by}. Split 85/15 on arrival.`}
+          {lastCredit.by === "in-app" ? "Split 85/15 on arrival." : `Confirmed by ${lastCredit.by}. Split 85/15 on arrival.`}
         </Notice>
       ) : null}
     </div>
