@@ -1,23 +1,23 @@
-/** Tèmi mark: a geometric T in a square of 4px radius, with a short flattened grave accent at the upper right. */
-export function BrandMark({ size = 24, className }: { size?: number; className?: string }) {
+/**
+ * The Tèmi mark: a coin cut along one chord. The ink segment is 85% of the
+ * area, the reserve that stays yours; the moss sliver is exactly 15%, the share
+ * pooled with everyone else. A paper gap keeps the two apart.
+ */
+export function BrandMark({ size = 26, className }: { size?: number; className?: string }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" className={className} aria-hidden>
-      <rect x="1" y="1" width="30" height="30" rx="4.5" className="fill-ink" />
-      <rect x="7.5" y="11" width="13" height="3" className="fill-paper" />
-      <rect x="12.25" y="11" width="3.5" height="13" className="fill-paper" />
-      <path d="M20.6 6.4 L25.6 8.6" strokeWidth="2.4" strokeLinecap="square" className="stroke-paper" fill="none" />
+      <path d="M22.81 4.92A13 13 0 1 0 22.81 27.08Z" className="fill-ink" transform="translate(-1 0)" />
+      <path d="M24.41 6.08A13 13 0 0 1 24.41 25.92Z" className="fill-moss" transform="translate(1.5 0)" />
     </svg>
   );
 }
 
 /** The wordmark is always Tèmi, with the grave accent. Never render it as Temi. */
-export function Wordmark({ size = "md" }: { size?: "md" | "lg" }) {
+export function Wordmark() {
   return (
     <span className="flex items-center gap-2">
-      <BrandMark size={size === "lg" ? 26 : 22} />
-      <span className={size === "lg" ? "text-[24px] font-semibold tracking-[-0.035em]" : "text-[20px] font-semibold tracking-[-0.035em]"}>
-        Tèmi
-      </span>
+      <BrandMark />
+      <span className="text-[19px] leading-none font-semibold tracking-[-0.035em]">Tèmi</span>
     </span>
   );
 }
