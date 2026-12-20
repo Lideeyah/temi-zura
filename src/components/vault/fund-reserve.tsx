@@ -207,18 +207,15 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
             }
           >
             <div className="flex gap-2">
-              <Select
-                aria-label="Country"
-                value={jurisdiction}
-                onChange={(e) => setJurisdiction(e.target.value as JurisdictionCode)}
-                className="w-auto"
-              >
-                {JURISDICTIONS.map((j) => (
-                  <option key={j.code} value={j.code}>
-                    {j.dialCode} {j.name}
-                  </option>
-                ))}
-              </Select>
+              <div className="w-[6.75rem] shrink-0">
+                <Select aria-label="Country" value={jurisdiction} onChange={(e) => setJurisdiction(e.target.value as JurisdictionCode)}>
+                  {JURISDICTIONS.map((j) => (
+                    <option key={j.code} value={j.code}>
+                      {j.dialCode} {j.code}
+                    </option>
+                  ))}
+                </Select>
+              </div>
               <TextInput
                 type="tel"
                 inputMode="numeric"

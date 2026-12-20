@@ -25,7 +25,7 @@ export function VaultTopBar() {
           <Wordmark />
         </Link>
         <span className="hidden h-5 w-px bg-hairline-strong sm:block" aria-hidden />
-        <Badge tone={configured ? "steel" : "neutral"} className="hidden sm:inline-flex" data-testid="rail-pill">
+        <Badge tone={configured ? "steel" : "neutral"} data-testid="rail-pill">
           <StatusDot tone={configured ? "steel" : "neutral"} />
           {configured === null ? "Rail · checking" : configured ? "Paystack · test mode" : "Rail off · seeded path"}
         </Badge>
