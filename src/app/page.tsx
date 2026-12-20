@@ -131,7 +131,10 @@ export default function Home() {
             A trader in Balogun Market owns a generator worth <span className="tabular">{formatMoney(nairaToKobo(3_500_000))}</span>. It is
             the business.
           </h2>
-          <p className="mt-3 max-w-[54ch] text-[14px] leading-relaxed text-slate-strong">Commercial cover fails that trader four ways.</p>
+          <p className="mt-3 max-w-[54ch] text-[14px] leading-relaxed text-slate-strong">
+            The same is true of a seamstress&rsquo;s machine, and of the shop itself. Commercial cover fails all of them the same
+            four ways.
+          </p>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
             {problems.map(({ icon: Icon, title, body }) => (
               <Card key={title} className="p-5 sm:p-7">
