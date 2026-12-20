@@ -99,7 +99,7 @@ export function FixReadout({
         : `Fix ±${Math.round(fix.accuracy)} m · usable`;
   return (
     <div
-      className={cx("rounded-r-control border-l-2 px-3.5 py-3", good ? "border-l-moss bg-moss/6" : "border-l-ochre bg-ochre/6")}
+      className={cx("enter rounded-r-control border-l-2 px-3.5 py-3", good ? "border-l-moss bg-moss/6" : "border-l-ochre bg-ochre/6")}
       data-testid="fix-readout"
     >
       <p className={cx("tabular text-[12px] font-medium", good ? "text-moss" : "text-ochre")}>{title}</p>

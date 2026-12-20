@@ -55,15 +55,24 @@ export function GateRow({
   const text = { pending: "text-slate-strong", running: "text-steel", pass: "text-moss", fail: "text-rust" }[state];
   const label = { pending: "Waiting", running: "Measuring", pass: "Passed", fail: "Refused" }[state];
   return (
-    <div className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3" data-testid={testId} data-state={state}>
+    <div
+      key={state}
+      className={cx("rounded-control border border-hairline bg-paper-raised px-3.5 py-3", state !== "pending" && "flash")}
+      data-testid={testId}
+      data-state={state}
+    >
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-2 text-[12.5px] font-medium">
-          <StatusDot tone={tone} /> Gate {index} · {title}
+          <StatusDot tone={tone} className={state === "running" ? "animate-pulse" : undefined} /> Gate {index} · {title}
         </p>
-        <Badge tone={tone}>{label}</Badge>
+        <Badge tone={tone} key={state} className="enter">
+          {label}
+        </Badge>
       </div>
       <p className="tabular mt-1.5 text-[11px] text-slate-soft">Floor · {floor}</p>
-      <div className={cx("tabular mt-1 text-[11.5px] leading-snug break-all", text)}>{detail}</div>
+      <div key={state} className={cx("enter tabular mt-1 text-[11.5px] leading-snug break-all", text)}>
+        {detail}
+      </div>
       {children}
     </div>
   );
@@ -345,8 +354,9 @@ export function SweepPanel({
         <div className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3" aria-label="Sweep console">
           <p className="eyebrow">Console · every attempt</p>
           <ol className="tabular mt-1.5 space-y-1.5 text-[11px] leading-snug" data-testid="sweep-console">
+            {/* Each new attempt rises in at the top; earlier ones keep their place. */}
             {attempts.map((a) => (
-              <li key={a.id} className={a.verdict.pass ? "text-moss" : "text-rust"}>
+              <li key={a.id} className={cx("enter", a.verdict.pass ? "text-moss" : "text-rust")}>
                 <span className="text-slate-soft">#{a.id} </span>
                 {describe(a)}
                 {a.mode === "replayed" ? <span className="block text-ochre">{REPLAY_DISCLOSURE}</span> : null}

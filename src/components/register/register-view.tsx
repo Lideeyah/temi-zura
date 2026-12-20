@@ -29,7 +29,7 @@ export function RegisterView() {
           { id: "property", label: "Track B · Property", hint: "An H3 cell bound to the prepaid meter", testId: "track-property" },
         ]}
       />
-      <div role="tabpanel">
+      <div role="tabpanel" key={track} className="enter">
         {track === "machinery" ? <MachineryTrack demo={demo} merchant={merchant} /> : <PropertyTrack demo={demo} merchant={merchant} />}
       </div>
     </div>

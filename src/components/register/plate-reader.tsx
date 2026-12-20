@@ -191,7 +191,7 @@ export function PlateReader({
         ) : (
           <div className="space-y-3">
             <p className="eyebrow">Which of these is the serial?</p>
-            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Serial candidates">
+            <div className="cascade flex flex-wrap gap-2" role="radiogroup" aria-label="Serial candidates">
               {candidates.map((c) => {
                 const active = selected?.token === c.token;
                 return (
@@ -214,7 +214,7 @@ export function PlateReader({
               })}
             </div>
             {selected ? (
-              <div className="rounded-control border border-hairline bg-paper-raised px-3 py-2.5">
+              <div className="cascade rounded-control border border-hairline bg-paper-raised px-3 py-2.5">
                 <MetricRow label="As read" value={selected.token} />
                 <MetricRow label="Canonical form" value={selected.normalised} />
                 <MetricRow label="Identity" value={shortHash(serialAssetId(selected.token), 10, 8)} title={serialAssetId(selected.token)} />

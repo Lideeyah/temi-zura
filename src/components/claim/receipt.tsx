@@ -71,7 +71,7 @@ export function Receipt({ data }: { data: ReceiptData }) {
   const is = (term: BindingTerm) => q.binding === term;
 
   return (
-    <div className="space-y-3" data-testid="receipt">
+    <div className="enter space-y-3" data-testid="receipt">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="eyebrow">Settlement receipt</p>
@@ -96,7 +96,7 @@ export function Receipt({ data }: { data: ReceiptData }) {
       ) : null}
       {data.camera === "footage" ? <Notice tone="ochre" title={FOOTAGE_DISCLOSURE} /> : null}
 
-      <div className="rounded-control border border-hairline bg-card px-3.5 py-2.5">
+      <div className="cascade rounded-control border border-hairline bg-card px-3.5 py-2.5">
         <Line label="Claimed loss" value={q.claimedLoss} />
         <Line
           label="Tier 1 draw · your own reserve"
@@ -119,7 +119,7 @@ export function Receipt({ data }: { data: ReceiptData }) {
           binding={is("lifetimeHeadroom")}
         />
         <Line label="Pool" value={t.pool} binding={is("pool")} />
-        <div className="mt-2 border-t border-hairline pt-1.5">
+        <div className="cascade mt-2 border-t border-hairline pt-1.5">
           <Line label="Tier 2 draw · mutual buffer" value={q.tier2Draw} testId="receipt-tier2-draw" strong tone="moss" />
           <Line label="Payout" formula="Tier 1 draw + Tier 2 draw" value={q.payout} testId="receipt-payout" strong />
           <Line

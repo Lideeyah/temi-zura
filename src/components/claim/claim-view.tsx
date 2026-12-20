@@ -44,7 +44,7 @@ export function ClaimView({ onBusyChange }: { onBusyChange?: (busy: boolean) => 
 
 function Step({ index, title, aside, children }: { index: number; title: string; aside?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="border-t border-hairline pt-5 first:border-t-0 first:pt-0">
+    <section className="enter border-t border-hairline pt-5 first:border-t-0 first:pt-0" style={{ "--i": index } as React.CSSProperties}>
       <header className="mb-3 flex items-baseline justify-between gap-3">
         <h3 className="flex items-baseline gap-2.5 text-[15px] font-semibold tracking-[-0.02em]">
           <span className="tabular text-[12px] font-normal text-slate-soft">{String(index).padStart(2, "0")}</span>
@@ -192,7 +192,7 @@ function ClaimFlow({ merchantId, onBusyChange }: { merchantId: MerchantId; onBus
           </div>
 
           {quoted?.ok ? (
-            <div className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3" data-testid="claim-quote">
+            <div className="enter rounded-control border border-hairline bg-paper-raised px-3.5 py-3" data-testid="claim-quote">
               <MetricRow label="From your Tier 1" value={formatMoney(quoted.q.tier1Draw)} />
               <MetricRow label="From the mutual buffer" value={formatMoney(quoted.q.tier2Draw)} tone="moss" />
               <MetricRow
