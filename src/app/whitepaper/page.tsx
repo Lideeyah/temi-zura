@@ -123,8 +123,10 @@ pass       = score ≥ ${MIN_PARALLAX_SCORE}`}</Code>
             <H3>Evaluator mode</H3>
             <P>
               A laptop has no gyroscope, so its score cannot pass 800 and the real sweep is refused by construction. Only after
-              that refusal does the app offer a labelled replay: the camera stays live and a recorded handheld trace stands in
-              for the accelerometer and gyroscope. The banner, the receipt and the console all carry the same sentence:
+              that refusal, with its measured scores on screen, does the app offer a labelled replay. It substitutes two inputs: a
+              synthetic handheld trace, computed from sine curves, for the accelerometer and gyroscope, and bundled sample
+              footage for the camera frames, so a laptop that never moves can still complete it. The notice under the sweep, the
+              console, the receipt and the ledger all carry the same sentence:
             </P>
             <Code>{REPLAY_DISCLOSURE}</Code>
           </Section>
