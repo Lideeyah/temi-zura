@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640">
+  <defs>
+    <linearGradient id="metal" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#E9E6DE"/>
+      <stop offset="0.5" stop-color="#D9D5CB"/>
+      <stop offset="1" stop-color="#E4E0D7"/>
+    </linearGradient>
+    <pattern id="brush" width="6" height="6" patternUnits="userSpaceOnUse">
+      <rect width="6" height="6" fill="none"/>
+      <path d="M0 1.5h6M0 4.5h6" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="0.6"/>
+    </pattern>
+  </defs>
+  <rect x="10" y="10" width="1180" height="620" rx="34" fill="url(#metal)" stroke="#8A8578" stroke-width="4"/>
+  <rect x="10" y="10" width="1180" height="620" rx="34" fill="url(#brush)"/>
+  <rect x="40" y="40" width="1120" height="560" rx="18" fill="none" stroke="#6B6557" stroke-width="3"/>
+  <g fill="#B9B4A8" stroke="#6B6557" stroke-width="2">
+    <circle cx="74" cy="74" r="14"/><circle cx="1126" cy="74" r="14"/>
+    <circle cx="74" cy="566" r="14"/><circle cx="1126" cy="566" r="14"/>
+  </g>
+  <g font-family="'Courier New', Courier, monospace" font-weight="700" fill="#1F242F">
+    <text x="600" y="150" text-anchor="middle" font-size="64" letter-spacing="6">SUMEC FIRMAN</text>
+    <text x="110" y="260" font-size="46">MODEL  SPG6500E2</text>
+    <text x="110" y="340" font-size="46">RATED 5 KVA  230 V  50 HZ</text>
+    <text x="110" y="440" font-size="54">SERIAL NO  SM5K-2407-0058</text>
+    <text x="110" y="530" font-size="38" fill="#3B3F48">MADE IN CHINA</text>
+  </g>
+</svg>
