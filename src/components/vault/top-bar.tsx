@@ -1,85 +1,46 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { RotateCcw } from "lucide-react";
 import { Wordmark } from "../brand-mark";
-import { cx } from "../ui";
+import { Badge, Button, ICON, Segmented, StatusDot } from "../ui/primitives";
 import { actions, useDemo } from "@/lib/demo/store";
 import type { MerchantId } from "@/lib/demo/seed";
+import { useRailConfigured } from "./use-rail-status";
 
-const NAV = [
-  { href: "/vault", label: "Vault" },
-  { href: "/vault/register", label: "Register" },
-  { href: "/vault/claim", label: "Claim" },
+const PERSONAS: { id: MerchantId; label: string; testId: string }[] = [
+  { id: "mama-tunde", label: "Mama Tunde", testId: "persona-mama-tunde" },
+  { id: "chidi", label: "Chidi", testId: "persona-chidi" },
 ];
 
 export function VaultTopBar() {
   const demo = useDemo();
-  const pathname = usePathname();
-  const ids: MerchantId[] = ["mama-tunde", "chidi"];
+  const configured = useRailConfigured();
 
   return (
-    <header className="sticky top-0 z-30 border-b border-hairline bg-paper/90 backdrop-blur-sm">
-      <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
-        <Link href="/" className="-m-1 rounded-control p-1" aria-label="Tèmi home">
+    <header className="sticky top-0 z-30 border-b border-hairline bg-paper/92 backdrop-blur-sm">
+      <div className="mx-auto flex max-w-[1240px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3 sm:px-6">
+        {/* The wordmark is Tèmi, with the grave accent. Never Temi. */}
+        <Link href="/" className="focus-ring -m-1 rounded-control p-1" aria-label="Tèmi home">
           <Wordmark />
         </Link>
-        <nav className="order-3 flex w-full gap-1 text-sm sm:order-none sm:w-auto" aria-label="Vault">
-          {NAV.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                aria-current={active ? "page" : undefined}
-                className={cx(
-                  "inline-flex min-h-10 items-center rounded-control px-3",
-                  active ? "bg-ink/[0.06] font-medium text-ink" : "text-muted hover:text-ink",
-                )}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-        </nav>
+        <span className="hidden h-5 w-px bg-hairline-strong sm:block" aria-hidden />
+        <Badge tone={configured ? "steel" : "neutral"} className="hidden sm:inline-flex" data-testid="rail-pill">
+          <StatusDot tone={configured ? "steel" : "neutral"} />
+          {configured === null ? "Rail · checking" : configured ? "Paystack · test mode" : "Rail off · seeded path"}
+        </Badge>
         <div className="ml-auto flex items-center gap-2">
-          <div
-            role="radiogroup"
-            aria-label="Merchant"
-            className="flex rounded-control border border-hairline bg-surface p-0.5"
-            data-testid="persona-switcher"
-          >
-            {ids.map((id) => {
-              const merchant = demo?.merchants[id];
-              const active = demo?.activeMerchantId === id;
-              return (
-                <button
-                  key={id}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  disabled={!demo}
-                  onClick={() => actions.switchMerchant(id)}
-                  data-testid={`persona-${id}`}
-                  className={cx(
-                    "min-h-9 rounded-[6px] px-3 text-sm transition-colors",
-                    active ? "bg-ink text-surface" : "text-muted hover:text-ink",
-                  )}
-                >
-                  {merchant?.name ?? (id === "chidi" ? "Chidi" : "Mama Tunde")}
-                </button>
-              );
-            })}
-          </div>
-          <button
-            type="button"
-            onClick={() => actions.reset()}
-            className="inline-flex min-h-10 items-center gap-1.5 rounded-control border border-hairline bg-surface px-3 text-sm text-muted hover:border-ink/40 hover:text-ink"
-            data-testid="reset-demo"
-          >
-            <RotateCcw className="size-3.5" aria-hidden /> Reset demo
-          </button>
+          <Segmented
+            label="Merchant"
+            testId="persona-switcher"
+            value={demo?.activeMerchantId ?? null}
+            onChange={(id) => actions.switchMerchant(id)}
+            options={PERSONAS}
+          />
+          <Button variant="outline" onClick={() => actions.reset()} data-testid="reset-demo" className="px-3">
+            <RotateCcw {...ICON} size={13} aria-hidden /> <span className="hidden sm:inline">Reset demo</span>
+            <span className="sm:hidden">Reset</span>
+          </Button>
         </div>
       </div>
     </header>

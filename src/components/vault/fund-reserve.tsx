@@ -1,14 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Landmark, Loader2 } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CheckCircle2, Loader2 } from "lucide-react";
 import { formatMoney, nairaToKobo } from "@/lib/format";
 import { actions } from "@/lib/demo/store";
 import type { Merchant } from "@/lib/demo/seed";
 import { JURISDICTIONS, NOT_PILOTED_BADGE, validateNationalNumber, type JurisdictionCode } from "@/lib/regions";
 import type { AccountResponse, CreditsResponse, RailErrorResponse } from "@/lib/rail/types";
 import { splitDeposit } from "@/lib/settlement";
-import { Badge, Button, Card, CardHeader, Money, SandboxLabel } from "../ui";
+import { Badge, Button, Field, ICON, MetricRow, Notice, Select, Tabs, TextInput } from "../ui/primitives";
+import { SandboxLabel } from "./sandbox-label";
+import { useRailConfigured } from "./use-rail-status";
 
 type Phase =
   | { kind: "idle" }
@@ -24,29 +26,14 @@ function groupAccount(n: string) {
 }
 
 export function FundReserve({ merchant }: { merchant: Merchant }) {
-  const phoneId = useId();
+  const [tab, setTab] = useState<"bank" | "simulate">("bank");
   const [jurisdiction, setJurisdiction] = useState<JurisdictionCode>(merchant.phone.jurisdiction);
   const [phone, setPhone] = useState(merchant.phone.national);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   const [lastCredit, setLastCredit] = useState<{ reference: string; amount: number } | null>(null);
   const pendingPolls = useRef(0);
-  const [configured, setConfigured] = useState<boolean | null>(null);
+  const configured = useRailConfigured();
   const rail = merchant.rail;
-
-  useEffect(() => {
-    let cancelled = false;
-    fetch("/api/rail/status")
-      .then((r) => r.json() as Promise<{ configured?: boolean }>)
-      .then((b) => {
-        if (!cancelled) setConfigured(Boolean(b.configured));
-      })
-      .catch(() => {
-        if (!cancelled) setConfigured(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
 
   useEffect(() => {
     setJurisdiction(merchant.phone.jurisdiction);
@@ -147,135 +134,139 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
   const sample = splitDeposit(nairaToKobo(50_000));
 
   return (
-    <Card data-testid="fund-reserve">
-      <CardHeader label="Fund reserve" title="Your own account number" aside={<Landmark className="size-4 text-muted" aria-hidden />} />
-      <div className="space-y-4 p-5">
-        {rail?.status === "assigned" ? (
-          <div className="space-y-3">
-            <SandboxLabel />
-            <div className="rounded-control border border-ochre/35 bg-ochre/[0.05] p-4">
-              <p className="label">Account number</p>
-              <p className="num mt-1 text-2xl font-medium tracking-wide" data-testid="rail-account-number">
-                {groupAccount(rail.accountNumber ?? "")}
-              </p>
-              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
-                <div>
-                  <dt className="text-muted">Bank</dt>
-                  <dd>{rail.bankName ?? "Test Bank"}</dd>
-                </div>
-                <div>
-                  <dt className="text-muted">Account name</dt>
-                  <dd className="truncate">{rail.accountName ?? merchant.name}</dd>
-                </div>
-              </dl>
-            </div>
-            <p className="text-sm leading-6 text-muted">
-              This account number is real and issued by Paystack. The money is not: it is Paystack test mode. To fund it,
-              open Paystack’s demo bank app, sign in with account <span className="num text-ink">123 000 164 4</span> and
-              PIN <span className="num text-ink">0000</span>, and transfer to the number above. Each transfer splits 85/15
-              the moment it lands.
-            </p>
-          </div>
-        ) : rail?.status === "pending" ? (
-          <div className="space-y-3" role="status">
-            <SandboxLabel />
-            <p className="flex items-center gap-2 text-sm text-steel">
-              <Loader2 className="size-4 animate-spin" aria-hidden /> Paystack is assigning your account number.
-            </p>
-            <p className="text-xs text-muted">
-              Assignment is asynchronous. This checks every {POLL_MS / 1000} seconds; your reserve works in the meantime.
-            </p>
-            <Button variant="secondary" onClick={() => void checkAssignment()}>
-              Check now
-            </Button>
-          </div>
-        ) : (
-          <div className="space-y-3">
-            <p className="text-sm leading-6 text-muted">
-              Get a dedicated account number from Paystack. Anything sent to it splits into your Tier 1 and the mutual
-              buffer on arrival.
-            </p>
-            <div>
-              <label htmlFor={phoneId} className="text-sm font-medium">
-                Phone number
-              </label>
-              <div className="mt-2 flex gap-2">
-                <select
-                  aria-label="Country"
-                  value={jurisdiction}
-                  onChange={(e) => setJurisdiction(e.target.value as JurisdictionCode)}
-                  className="num h-11 rounded-control border border-hairline bg-paper px-2 text-sm"
-                >
-                  {JURISDICTIONS.map((j) => (
-                    <option key={j.code} value={j.code}>
-                      {j.dialCode} {j.name}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  id={phoneId}
-                  type="tel"
-                  inputMode="numeric"
-                  autoComplete="tel-national"
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  placeholder={selected.example}
-                  aria-invalid={!phoneCheck.ok}
-                  className="num h-11 min-w-0 flex-1 rounded-control border border-hairline bg-paper px-3 text-sm"
-                />
-              </div>
-              {!phoneCheck.ok && phone.length > 0 ? (
-                <p className="num mt-2 text-xs text-rust">
-                  {phoneCheck.error}
-                  {phoneCheck.hint ? <span className="font-sans text-muted"> · {phoneCheck.hint}</span> : null}
-                </p>
-              ) : null}
-              {selected.status !== "pilot" ? (
-                <p className="mt-2 flex items-center gap-2 text-xs text-muted">
-                  <Badge tone="ochre">{NOT_PILOTED_BADGE}</Badge> Funding accounts are issued in Nigeria only.
-                </p>
-              ) : null}
-            </div>
-            <Button
-              className="w-full"
-              onClick={() => void openAccount()}
-              disabled={!configured || !phoneCheck.ok || jurisdiction !== "NG" || phase.kind === "requesting"}
-              data-testid="rail-open-account"
-            >
-              {phase.kind === "requesting" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-              Get my account number
-            </Button>
-          </div>
-        )}
+    <div className="space-y-5" data-testid="fund-reserve">
+      <Tabs
+        label="How to fund"
+        value={tab}
+        onChange={setTab}
+        tabs={[
+          { id: "bank", label: "Bank transfer", hint: "A Paystack dedicated account, test mode", testId: "fund-tab-bank" },
+          { id: "simulate", label: "Simulate", hint: "An in-app credit, no Paystack call", testId: "fund-tab-simulate" },
+        ]}
+      />
 
-        {phase.kind === "unconfigured" || configured === false ? (
-          <p className="rounded-control border border-hairline bg-paper p-3 text-xs leading-5 text-muted" role="status">
-            The payments rail is not configured on this deployment, so Paystack cannot issue an account here. Everything
-            else in the vault works without it.
-          </p>
-        ) : null}
-        {phase.kind === "error" ? (
-          <p className="num text-xs text-rust" role="alert">
-            {phase.message}
-          </p>
-        ) : null}
-
-        <div className="border-t border-hairline pt-4">
-          <Button variant="ghost" className="w-full justify-between px-0 text-muted hover:bg-transparent hover:text-ink" onClick={simulateTransfer} data-testid="simulate-deposit">
-            <span>Simulate a {formatMoney(nairaToKobo(50_000))} transfer in-app</span>
-            <span className="num text-xs">
-              {formatMoney(sample.tier1)} / {formatMoney(sample.tier2)}
-            </span>
+      {tab === "simulate" ? (
+        <div className="space-y-4">
+          <div className="rounded-control border border-hairline bg-paper-raised px-3 py-2.5">
+            <MetricRow label="Transfer" value={formatMoney(nairaToKobo(50_000))} />
+            <MetricRow label="To Tier 1 · yours" value={formatMoney(sample.tier1)} />
+            <MetricRow label="To Tier 2 · the mutual buffer" value={formatMoney(sample.tier2)} tone="moss" />
+          </div>
+          <Button block variant="outline" onClick={simulateTransfer} data-testid="simulate-deposit">
+            Simulate a {formatMoney(nairaToKobo(50_000))} transfer in-app
           </Button>
-          <p className="text-xs text-muted">Labelled as simulated in the ledger. No Paystack call is made.</p>
-        </div>
-
-        {lastCredit ? (
-          <p className="text-sm text-moss" role="status" data-testid="last-credit">
-            Credited <Money kobo={lastCredit.amount} /> · <span className="num">{lastCredit.reference}</span>
+          <p className="text-[11px] leading-snug text-slate-strong">
+            Labelled as simulated in the ledger, with a LOCAL reference. No Paystack call is made.
           </p>
-        ) : null}
-      </div>
-    </Card>
+        </div>
+      ) : rail?.status === "assigned" ? (
+        <div className="space-y-3">
+          <SandboxLabel />
+          <div className="rounded-control border border-ochre/28 bg-ochre/7 px-3.5 py-3">
+            <p className="eyebrow">Account number</p>
+            <p className="tabular mt-1 text-[26px] font-medium tracking-[-0.01em]" data-testid="rail-account-number">
+              {groupAccount(rail.accountNumber ?? "")}
+            </p>
+            <div className="mt-2 border-t border-ochre/28 pt-1.5">
+              <MetricRow label="Bank" value={rail.bankName ?? "Test Bank"} />
+              <MetricRow label="Account name" value={rail.accountName ?? merchant.name} />
+            </div>
+          </div>
+          <Notice tone="ochre" title="Real account number, test money.">
+            Paystack issued this number in test mode. To fund it, open Paystack’s demo bank app, sign in with account{" "}
+            <span className="tabular text-ink">123 000 164 4</span> and PIN <span className="tabular text-ink">0000</span>, and
+            transfer to the number above. Each transfer splits 85/15 the moment it lands.
+          </Notice>
+        </div>
+      ) : rail?.status === "pending" ? (
+        <div className="space-y-3" role="status">
+          <SandboxLabel />
+          <Notice tone="steel" icon={<Loader2 {...ICON} className="animate-spin" aria-hidden />} title="Paystack is assigning your account number.">
+            Assignment is asynchronous. This checks every {POLL_MS / 1000} seconds; your reserve works in the meantime.
+          </Notice>
+          <Button variant="outline" onClick={() => void checkAssignment()}>
+            Check now
+          </Button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <p className="text-[13px] leading-relaxed text-slate-strong">
+            Get a dedicated account number from Paystack. Anything sent to it splits into your Tier 1 and the mutual buffer
+            on arrival.
+          </p>
+          <Field
+            label="Phone number"
+            suffix={`${selected.dialCode} · ${selected.nationalLength} digits`}
+            error={
+              !phoneCheck.ok && phone.length > 0 ? (
+                <>
+                  {phoneCheck.error}
+                  {phoneCheck.hint ? <span className="font-sans text-slate-strong"> · {phoneCheck.hint}</span> : null}
+                </>
+              ) : null
+            }
+          >
+            <div className="flex gap-2">
+              <Select
+                aria-label="Country"
+                value={jurisdiction}
+                onChange={(e) => setJurisdiction(e.target.value as JurisdictionCode)}
+                className="w-auto"
+              >
+                {JURISDICTIONS.map((j) => (
+                  <option key={j.code} value={j.code}>
+                    {j.dialCode} {j.name}
+                  </option>
+                ))}
+              </Select>
+              <TextInput
+                type="tel"
+                inputMode="numeric"
+                autoComplete="tel-national"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder={selected.example}
+                aria-invalid={!phoneCheck.ok}
+                className="min-w-0 flex-1"
+              />
+            </div>
+          </Field>
+          {selected.status !== "pilot" ? (
+            <p className="flex flex-wrap items-center gap-2 text-[11px] text-slate-strong">
+              <Badge tone="ochre">{NOT_PILOTED_BADGE}</Badge> Funding accounts are issued in Nigeria only.
+            </p>
+          ) : null}
+          <Button
+            block
+            onClick={() => void openAccount()}
+            loading={phase.kind === "requesting"}
+            disabled={!configured || !phoneCheck.ok || jurisdiction !== "NG"}
+            disabledReason={
+              configured === false
+                ? "The payments rail is not configured on this deployment, so Paystack cannot issue an account here. Use Simulate; everything else works without it."
+                : configured === null
+                  ? "Checking whether the payments rail is configured."
+                  : jurisdiction !== "NG"
+                    ? "Funding accounts are issued in Nigeria only."
+                    : "Enter a valid phone number first."
+            }
+            data-testid="rail-open-account"
+          >
+            {phase.kind === "requesting" ? "Requesting" : "Get my account number"}
+          </Button>
+        </div>
+      )}
+
+      {phase.kind === "unconfigured" ? (
+        <Notice tone="neutral" title="The payments rail is not configured here." role="status">
+          {phase.message}
+        </Notice>
+      ) : null}
+      {phase.kind === "error" ? <Notice tone="rust" title={phase.message} role="alert" /> : null}
+
+      {lastCredit ? (
+        <Notice tone="moss" icon={<CheckCircle2 {...ICON} aria-hidden />} title={<span data-testid="last-credit">Credited {formatMoney(lastCredit.amount)} · {lastCredit.reference}</span>} role="status" />
+      ) : null}
+    </div>
   );
 }

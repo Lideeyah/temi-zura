@@ -1,7 +1,7 @@
 "use client";
 
-import Link from "next/link";
-import { ArrowRight, Cog, Store } from "lucide-react";
+import { useCallback, useState, type ReactNode } from "react";
+import { ArrowDownToLine, ArrowUpFromLine, Cog, FileWarning, Plus, Store } from "lucide-react";
 import {
   INSTANT_TIER2_CAP_BPS,
   LIFETIME_DEPOSIT_MULTIPLE,
@@ -9,18 +9,56 @@ import {
   TIER1_WITHDRAWAL_FEE_BPS,
   TIER2_DRAW_CAP_BPS,
 } from "@/lib/constants";
-import { formatBps, formatBpsShort, shareBps } from "@/lib/format";
+import { formatBps, formatBpsShort, formatMoney, formatTimestamp, shareBps } from "@/lib/format";
 import { shortHash } from "@/lib/hashing";
 import { activeMerchant, useDemo } from "@/lib/demo/store";
+import type { RegisteredAsset } from "@/lib/demo/seed";
 import { applyBps } from "@/lib/settlement";
-import { Badge, ButtonLink, Card, CardHeader, Money, Row } from "../ui";
+import { Badge, Button, Card, ICON, MetricRow, Modal, Money, StatusDot } from "../ui/primitives";
+import { ClaimView } from "../claim/claim-view";
+import { RegisterView } from "../register/register-view";
 import { FundReserve } from "./fund-reserve";
 import { Ledger } from "./ledger";
 import { VaultSkeleton } from "./skeleton";
 import { WithdrawPanel } from "./withdraw-panel";
 
+type Sheet = "deposit" | "withdraw" | "register" | "claim" | null;
+
+function Tile({
+  eyebrow,
+  title,
+  aside,
+  children,
+  className,
+}: {
+  eyebrow: string;
+  title: ReactNode;
+  aside?: ReactNode;
+  children: ReactNode;
+  className?: string;
+}) {
+  return (
+    <Card className={className}>
+      <div className="p-5 sm:p-7">
+        <header className="flex items-start justify-between gap-4">
+          <div className="min-w-0">
+            <p className="eyebrow">{eyebrow}</p>
+            <h2 className="mt-1 text-[15px] font-semibold tracking-[-0.02em]">{title}</h2>
+          </div>
+          {aside ? <div className="shrink-0">{aside}</div> : null}
+        </header>
+        <div className="mt-4">{children}</div>
+      </div>
+    </Card>
+  );
+}
+
 export function VaultDashboard() {
   const demo = useDemo();
+  const [sheet, setSheet] = useState<Sheet>(null);
+  const [claimBusy, setClaimBusy] = useState(false);
+  const close = useCallback(() => setSheet(null), []);
+
   if (!demo) return <VaultSkeleton />;
 
   const merchant = activeMerchant(demo);
@@ -28,134 +66,207 @@ export function VaultDashboard() {
   const total = book.tier1 + book.tier2Contributed;
   const tier1Share = shareBps(book.tier1, total);
   const headroom = Math.max(0, LIFETIME_DEPOSIT_MULTIPLE * book.lifetimeDeposits - book.lifetimeTier2Drawn);
+  const entries = demo.ledger.filter((e) => e.merchantId === merchant.id);
+  const pending = entries.filter((e) => e.kind === "settlement" && e.status === "pending");
 
   return (
-    <div className="space-y-4" data-testid="vault" data-merchant={merchant.id}>
-      <div className="flex flex-wrap items-end justify-between gap-3 pb-2">
-        <div>
-          <p className="label">
-            {merchant.market} · {merchant.trade}
-          </p>
-          <h1 className="mt-1 text-3xl font-semibold tracking-tight" data-testid="merchant-name">
-            {merchant.name}
-          </h1>
-        </div>
-        <div className="flex gap-2">
-          <ButtonLink href="/vault/register" variant="secondary">
-            Register an asset
-          </ButtonLink>
-          <ButtonLink href="/vault/claim">
-            File a claim <ArrowRight className="size-4" aria-hidden />
-          </ButtonLink>
-        </div>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-3" data-testid="vault" data-merchant={merchant.id}>
+      <section className="pb-4">
+        <p className="eyebrow">
+          {merchant.market} · {merchant.trade}
+        </p>
+        <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]" data-testid="merchant-name">
+          {merchant.name}
+        </h1>
+      </section>
 
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader
-            label="Reserve"
-            title="Withdrawable now"
-            aside={<Badge tone="moss">{formatBps(TIER1_WITHDRAWAL_FEE_BPS)} to withdraw</Badge>}
-          />
-          <div className="p-5">
-            <Money kobo={book.tier1} className="block text-4xl font-medium tracking-tight sm:text-5xl" testId="tier1-balance" />
-            <p className="mt-2 max-w-prose text-sm text-muted">
-              This is your Tier 1. Take any amount of it out at any moment. No notice, no lock-up, no penalty.
-            </p>
-            <div className="mt-6">
-              <div className="flex h-3 overflow-hidden rounded-full bg-hairline" role="img" aria-label={`Tier 1 is ${formatBps(tier1Share)} of your reserve`}>
-                <div className="bg-ink transition-[width] duration-300 ease-paper" style={{ width: `${tier1Share / 100}%` }} />
-                <div className="bg-moss transition-[width] duration-300 ease-paper" style={{ width: `${(10_000 - tier1Share) / 100}%` }} />
-              </div>
-              <dl className="mt-4 grid gap-4 sm:grid-cols-3">
-                <div>
-                  <dt className="flex items-center gap-1.5 text-sm text-muted">
-                    <span className="size-2 rounded-full bg-ink" aria-hidden /> Tier 1 · yours
-                  </dt>
-                  <dd className="mt-0.5 text-lg">
-                    <Money kobo={book.tier1} />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="flex items-center gap-1.5 text-sm text-muted">
-                    <span className="size-2 rounded-full bg-moss" aria-hidden /> Tier 2 · paid into the mutual buffer
-                  </dt>
-                  <dd className="mt-0.5 text-lg text-moss">
-                    <Money kobo={book.tier2Contributed} testId="tier2-balance" />
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-sm text-muted">Lifetime deposits</dt>
-                  <dd className="mt-0.5 text-lg">
-                    <Money kobo={book.lifetimeDeposits} testId="lifetime-deposits" />
-                  </dd>
-                </div>
-              </dl>
-              <p className="mt-4 text-xs text-muted">
-                Every deposit splits {formatBpsShort(TIER1_SPLIT_BPS)} to Tier 1 and {formatBpsShort(10_000 - TIER1_SPLIT_BPS)} to
-                Tier 2 on arrival.
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+        <Tile
+          eyebrow="Dual reserve"
+          title="Withdrawable now"
+          aside={<Badge tone="moss">{formatBps(TIER1_WITHDRAWAL_FEE_BPS)} to withdraw</Badge>}
+          className="lg:col-span-2"
+        >
+          <div className="grid gap-6 sm:grid-cols-[1.2fr_1fr] sm:items-end">
+            <div>
+              <p className="eyebrow">Tier 1 · yours</p>
+              <Money
+                kobo={book.tier1}
+                className="mt-1 block text-[38px] leading-none font-medium tracking-[-0.03em] sm:text-[44px]"
+                testId="tier1-balance"
+              />
+              <p className="mt-3 max-w-[46ch] text-[12.5px] leading-snug text-slate-strong">
+                Take any amount out at any moment. No notice, no lock-up, no penalty.
               </p>
+              <div className="mt-5 flex flex-wrap gap-2">
+                <Button onClick={() => setSheet("deposit")} data-testid="open-deposit">
+                  <ArrowDownToLine {...ICON} aria-hidden /> Deposit
+                </Button>
+                <Button variant="outline" onClick={() => setSheet("withdraw")} data-testid="open-withdraw">
+                  <ArrowUpFromLine {...ICON} aria-hidden /> Withdraw
+                </Button>
+              </div>
+            </div>
+            <div>
+              <div
+                className="flex h-1.5 overflow-hidden rounded-dot bg-hairline"
+                role="img"
+                aria-label={`Tier 1 is ${formatBps(tier1Share)} of your reserve`}
+              >
+                <div className="bg-ink" style={{ width: `${tier1Share / 100}%` }} />
+                <div className="bg-moss" style={{ width: `${(10_000 - tier1Share) / 100}%` }} />
+              </div>
+              <div className="mt-3">
+                <MetricRow
+                  label={
+                    <span className="flex items-center gap-1.5">
+                      <span className="inline-block size-1.5 rounded-dot bg-ink" aria-hidden /> Tier 1 · yours
+                    </span>
+                  }
+                  value={formatMoney(book.tier1)}
+                />
+                <MetricRow
+                  label={
+                    <span className="flex items-center gap-1.5">
+                      <StatusDot tone="moss" /> Tier 2 · paid into the mutual buffer
+                    </span>
+                  }
+                  value={<span data-testid="tier2-balance">{formatMoney(book.tier2Contributed)}</span>}
+                  tone="moss"
+                />
+                <MetricRow
+                  label="Lifetime deposits"
+                  value={<span data-testid="lifetime-deposits">{formatMoney(book.lifetimeDeposits)}</span>}
+                />
+                <MetricRow
+                  label="Split on every deposit"
+                  value={`${formatBpsShort(TIER1_SPLIT_BPS)} / ${formatBpsShort(10_000 - TIER1_SPLIT_BPS)}`}
+                />
+              </div>
             </div>
           </div>
-        </Card>
+        </Tile>
 
-        <WithdrawPanel merchant={merchant} />
-
-        <FundReserve merchant={merchant} />
-
-        <Card>
-          <CardHeader label="Mutual buffer" title="The pool behind you" />
-          <div className="divide-y divide-hairline px-5 py-2">
-            <Row label="Pool balance">
-              <Money kobo={demo.pool.balance} testId="pool-balance" />
-            </Row>
-            <Row label={`One claim draws at most ${formatBpsShort(TIER2_DRAW_CAP_BPS)}`}>
-              <Money kobo={applyBps(demo.pool.balance, TIER2_DRAW_CAP_BPS)} />
-            </Row>
-            <Row label={`Instant at or below ${formatBpsShort(INSTANT_TIER2_CAP_BPS)}`}>
-              <Money kobo={applyBps(demo.pool.balance, INSTANT_TIER2_CAP_BPS)} />
-            </Row>
-            <Row label={`Your lifetime headroom · ${LIFETIME_DEPOSIT_MULTIPLE}× deposits`}>
-              <Money kobo={headroom} testId="lifetime-headroom" />
-            </Row>
-            <Row label="Mutual draws so far">
-              <Money kobo={book.lifetimeTier2Drawn} />
-            </Row>
-          </div>
-        </Card>
-
-        <Card>
-          <CardHeader
-            label="Registered assets"
-            title={`${book.assets.length} bound to ${merchant.name}`}
-            aside={
-              <Link href="/vault/register" className="text-sm text-muted underline-offset-4 hover:text-ink hover:underline">
-                Add
-              </Link>
-            }
+        <Tile
+          eyebrow="Rapid response"
+          title="Report a loss"
+          aside={<FileWarning {...ICON} className="text-slate-soft" aria-hidden />}
+        >
+          <MetricRow label="Mutual pool" value={<span data-testid="pool-balance">{formatMoney(demo.pool.balance)}</span>} />
+          <MetricRow
+            label={`One claim draws at most ${formatBpsShort(TIER2_DRAW_CAP_BPS)}`}
+            value={formatMoney(applyBps(demo.pool.balance, TIER2_DRAW_CAP_BPS))}
           />
-          <ul className="divide-y divide-hairline">
-            {book.assets.map((asset) => (
-              <li key={asset.assetId} className="flex items-start gap-3 px-5 py-3.5">
-                {asset.track === "machinery" ? (
-                  <Cog className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-                ) : (
-                  <Store className="mt-0.5 size-4 shrink-0 text-muted" aria-hidden />
-                )}
-                <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium">{asset.label}</p>
-                  <p className="num mt-0.5 truncate text-xs text-muted" title={asset.assetId}>
-                    {shortHash(asset.assetId, 10, 6)}
-                  </p>
-                </div>
-                <Money kobo={asset.declaredValue} className="text-sm" />
-              </li>
-            ))}
-          </ul>
-        </Card>
+          <MetricRow
+            label={`Instant at or below ${formatBpsShort(INSTANT_TIER2_CAP_BPS)}`}
+            value={formatMoney(applyBps(demo.pool.balance, INSTANT_TIER2_CAP_BPS))}
+          />
+          <MetricRow
+            label={`Your lifetime headroom · ${LIFETIME_DEPOSIT_MULTIPLE}× deposits`}
+            value={<span data-testid="lifetime-headroom">{formatMoney(headroom)}</span>}
+          />
+          <MetricRow label="Mutual draws so far" value={formatMoney(book.lifetimeTier2Drawn)} />
+          <div className="mt-5">
+            <Button
+              block
+              onClick={() => setSheet("claim")}
+              disabled={book.assets.length === 0}
+              disabledReason="Register an asset first. A claim must reproduce a registered identity."
+              data-testid="open-claim"
+            >
+              Report a loss
+            </Button>
+          </div>
+        </Tile>
+
+        <Tile
+          eyebrow="Registered assets"
+          title={`${book.assets.length} registered`}
+          aside={
+            <Button variant="ghost" className="-mt-2 -mr-2 px-2.5" onClick={() => setSheet("register")} data-testid="open-register">
+              <Plus {...ICON} aria-hidden /> Register
+            </Button>
+          }
+        >
+          {book.assets.length === 0 ? (
+            <div className="ruled rounded-control border border-hairline px-4 py-8 text-center text-[12.5px] text-slate-strong">
+              Nothing registered yet.
+            </div>
+          ) : (
+            <ul className="space-y-2">
+              {book.assets.map((asset) => (
+                <AssetCard key={asset.assetId} asset={asset} />
+              ))}
+            </ul>
+          )}
+        </Tile>
+
+        {pending.length > 0 ? (
+          <Tile eyebrow="Pending claims" title={`${pending.length} awaiting review`} className="lg:col-span-2">
+            <ul className="divide-y divide-hairline">
+              {pending.map((p) => (
+                <li key={p.id} className="flex items-start justify-between gap-4 py-2.5">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-2 text-[12px] font-medium">
+                      <StatusDot tone="ochre" /> {p.title}
+                    </p>
+                    {p.detail ? <p className="mt-0.5 text-[11px] leading-snug text-slate-strong">{p.detail}</p> : null}
+                  </div>
+                  <span className="tabular shrink-0 text-[11px] text-slate-soft">{formatTimestamp(p.at)}</span>
+                </li>
+              ))}
+            </ul>
+          </Tile>
+        ) : null}
       </div>
 
-      <Ledger entries={demo.ledger.filter((e) => e.merchantId === merchant.id)} />
+      <Ledger entries={entries} />
+
+      <Modal open={sheet === "deposit"} onClose={close} eyebrow="Deposit" title="Fund your reserve" testId="sheet-deposit">
+        <FundReserve merchant={merchant} />
+      </Modal>
+      <Modal open={sheet === "withdraw"} onClose={close} eyebrow="Withdraw" title="Take your Tier 1 out" testId="sheet-withdraw">
+        <WithdrawPanel merchant={merchant} />
+      </Modal>
+      <Modal
+        open={sheet === "register"}
+        onClose={close}
+        eyebrow={`Register an asset · ${merchant.name}`}
+        title="Bind the thing your business runs on"
+        size="lg"
+        testId="sheet-register"
+      >
+        <RegisterView />
+      </Modal>
+      <Modal
+        open={sheet === "claim"}
+        onClose={close}
+        eyebrow={`Report a loss · ${merchant.name}`}
+        title="Prove the loss on your own hardware"
+        size="xl"
+        dismissable={!claimBusy}
+        testId="sheet-claim"
+      >
+        <ClaimView onBusyChange={setClaimBusy} />
+      </Modal>
     </div>
+  );
+}
+
+function AssetCard({ asset }: { asset: RegisteredAsset }) {
+  const Icon = asset.track === "machinery" ? Cog : Store;
+  return (
+    <li className="flex items-start gap-3 rounded-control border border-hairline bg-paper-raised px-3.5 py-3">
+      <Icon {...ICON} className="mt-0.5 shrink-0 text-slate-strong" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-3">
+          <p className="truncate text-[12.5px] font-medium">{asset.label}</p>
+          <Money kobo={asset.declaredValue} className="shrink-0 text-[11.5px]" />
+        </div>
+        <p className="tabular mt-0.5 truncate text-[11px] text-slate-soft" title={asset.assetId}>
+          {shortHash(asset.assetId, 10, 6)} · {asset.track === "machinery" ? "serial plate" : "H3 cell and meter"}
+        </p>
+      </div>
+    </li>
   );
 }
