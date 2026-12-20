@@ -145,6 +145,7 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
         ]}
       />
 
+      <div key={tab} className="enter">
       {tab === "simulate" ? (
         <div className="space-y-4">
           <div className="rounded-control border border-hairline bg-paper-raised px-3 py-2.5">
@@ -253,6 +254,7 @@ export function FundReserve({ merchant }: { merchant: Merchant }) {
           </Button>
         </div>
       )}
+      </div>
 
       {phase.kind === "unconfigured" ? (
         <Notice tone="neutral" title="The payments rail is not configured here." role="status">

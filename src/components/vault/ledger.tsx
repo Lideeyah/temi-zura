@@ -53,10 +53,17 @@ export function Ledger({ entries }: { entries: LedgerEntry[] }) {
               </tr>
             </thead>
             <tbody className="divide-y divide-hairline">
-              {entries.map((entry) => {
+              {entries.map((entry, index) => {
                 const tone = toneFor(entry);
                 return (
-                  <tr key={entry.id} data-testid="ledger-row" data-kind={entry.kind} data-status={entry.status} className="align-top">
+                  <tr
+                    key={entry.id}
+                    data-testid="ledger-row"
+                    data-kind={entry.kind}
+                    data-status={entry.status}
+                    className="enter align-top"
+                    style={{ "--i": Math.min(index, 8) + 5 } as React.CSSProperties}
+                  >
                     <td className="tabular px-5 py-2.5 whitespace-nowrap text-slate-strong sm:pl-7">{formatTimestamp(entry.at)}</td>
                     <td className="px-3 py-2.5">
                       <div className="flex items-start gap-2">

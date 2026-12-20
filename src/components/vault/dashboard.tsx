@@ -14,7 +14,9 @@ import { shortHash } from "@/lib/hashing";
 import { activeMerchant, useDemo } from "@/lib/demo/store";
 import type { RegisteredAsset } from "@/lib/demo/seed";
 import { applyBps } from "@/lib/settlement";
-import { Badge, Button, Card, ICON, MetricRow, Modal, Money, StatusDot } from "../ui/primitives";
+import { CountUpMoney } from "../motion/count-up";
+import { stagger } from "../motion/stagger";
+import { Badge, Button, Card, cx, ICON, MetricRow, Modal, Money, StatusDot } from "../ui/primitives";
 import { ClaimView } from "../claim/claim-view";
 import { RegisterView } from "../register/register-view";
 import { FundReserve } from "./fund-reserve";
@@ -30,15 +32,17 @@ function Tile({
   aside,
   children,
   className,
+  index = 0,
 }: {
   eyebrow: string;
   title: ReactNode;
   aside?: ReactNode;
   children: ReactNode;
   className?: string;
+  index?: number;
 }) {
   return (
-    <Card className={className}>
+    <Card className={cx("enter", className)} style={stagger(index)}>
       <div className="p-5 sm:p-7">
         <header className="flex items-start justify-between gap-4">
           <div className="min-w-0">
@@ -72,10 +76,10 @@ export function VaultDashboard() {
   return (
     <div className="space-y-3" data-testid="vault" data-merchant={merchant.id}>
       <section className="pb-5">
-        <p className="eyebrow">
+        <p className="eyebrow enter" key={`m-${merchant.id}`}>
           {merchant.market} · {merchant.trade}
         </p>
-        <h1 className="mt-1 text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]" data-testid="merchant-name">
+        <h1 key={`n-${merchant.id}`} style={stagger(1)} className="enter mt-1 text-[26px] font-semibold tracking-[-0.03em] sm:text-[30px]" data-testid="merchant-name">
           {merchant.name}
         </h1>
       </section>
@@ -86,15 +90,14 @@ export function VaultDashboard() {
           title="Withdrawable now"
           aside={<Badge tone="moss">{formatBps(TIER1_WITHDRAWAL_FEE_BPS)} to withdraw</Badge>}
           className="lg:col-span-2"
+          index={1}
         >
           <div className="grid gap-8 sm:grid-cols-[1.15fr_1fr]">
             <div>
               <p className="eyebrow">Tier 1 · yours</p>
-              <Money
-                kobo={book.tier1}
-                className="mt-1 block text-[38px] leading-none font-medium tracking-[-0.03em] sm:text-[44px]"
-                testId="tier1-balance"
-              />
+              <span className="mt-1 block text-[38px] leading-none font-medium tracking-[-0.03em] sm:text-[44px]">
+                <CountUpMoney kobo={book.tier1} fromZero duration={900} testId="tier1-balance" />
+              </span>
               <p className="mt-3 max-w-[46ch] text-[12.5px] leading-snug text-slate-strong">
                 Take any amount out at any moment. No notice, no lock-up, no penalty.
               </p>
@@ -110,12 +113,13 @@ export function VaultDashboard() {
             <div>
               <p className="eyebrow">Reserve composition</p>
               <div
-                className="mt-3 flex h-1.5 overflow-hidden rounded-dot bg-hairline"
+                className="draw mt-3 flex h-1.5 overflow-hidden rounded-dot bg-hairline"
+                style={stagger(3)}
                 role="img"
                 aria-label={`Tier 1 is ${formatBps(tier1Share)} of your reserve`}
               >
-                <div className="bg-ink" style={{ width: `${tier1Share / 100}%` }} />
-                <div className="bg-moss" style={{ width: `${(10_000 - tier1Share) / 100}%` }} />
+                <div className="bg-ink transition-[width] duration-700 ease-[var(--ease-settle)]" style={{ width: `${tier1Share / 100}%` }} />
+                <div className="bg-moss transition-[width] duration-700 ease-[var(--ease-settle)]" style={{ width: `${(10_000 - tier1Share) / 100}%` }} />
               </div>
               <div className="mt-3">
                 <MetricRow
@@ -148,7 +152,7 @@ export function VaultDashboard() {
           </div>
         </Tile>
 
-        <Tile eyebrow="Rapid response" title="Report a loss">
+        <Tile eyebrow="Rapid response" title="Report a loss" index={2}>
           <MetricRow label="Mutual pool" value={<span data-testid="pool-balance">{formatMoney(demo.pool.balance)}</span>} />
           <MetricRow
             label={`One claim draws at most ${formatBpsShort(TIER2_DRAW_CAP_BPS)}`}
@@ -179,6 +183,7 @@ export function VaultDashboard() {
         <Tile
           eyebrow="Registered assets"
           title={`${book.assets.length} registered`}
+          index={3}
           aside={
             <Button variant="outline" className="px-3" onClick={() => setSheet("register")} data-testid="open-register">
               <Plus {...ICON} aria-hidden /> Register
@@ -199,7 +204,7 @@ export function VaultDashboard() {
         </Tile>
 
         {pending.length > 0 ? (
-          <Tile eyebrow="Pending claims" title={`${pending.length} awaiting review`} className="lg:col-span-2">
+          <Tile eyebrow="Pending claims" title={`${pending.length} awaiting review`} className="lg:col-span-2" index={4}>
             <ul className="divide-y divide-hairline">
               {pending.map((p) => (
                 <li key={p.id} className="flex items-start justify-between gap-4 py-2.5">
@@ -217,7 +222,9 @@ export function VaultDashboard() {
         ) : null}
       </div>
 
-      <Ledger entries={entries} />
+      <div className="enter" style={stagger(4)}>
+        <Ledger entries={entries} />
+      </div>
 
       <Modal open={sheet === "deposit"} onClose={close} eyebrow="Deposit" title="Fund your reserve" testId="sheet-deposit">
         <FundReserve merchant={merchant} />
@@ -253,7 +260,7 @@ export function VaultDashboard() {
 function AssetCard({ asset }: { asset: RegisteredAsset }) {
   const Icon = asset.track === "machinery" ? Cog : Store;
   return (
-    <li className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3">
+    <li className="enter rounded-control border border-hairline bg-paper-raised px-3.5 py-3">
       <div className="flex items-start gap-3">
         <Icon {...ICON} className="mt-0.5 shrink-0 text-slate-strong" aria-hidden />
         <div className="min-w-0 flex-1">
