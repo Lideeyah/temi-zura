@@ -13,6 +13,11 @@
   --color-muted: #6b6557;
   --color-meta: #8a8578;
 
+  /* Light tints for text on the ink console panel. */
+  --color-console-pass: #9fc4b2;
+  --color-console-fail: #e0a9a9;
+  --color-console-note: #e6cf9a;
+
   --radius-card: 0.875rem;
   --radius-control: 0.5rem;
 
