@@ -40,6 +40,9 @@
 
   /* The slider thumb is one of two things that genuinely sits above the page. */
   --shadow-thumb: 0 1px 2px rgba(31, 36, 47, 0.25);
+
+  /* Motion: things arrive quickly and settle softly. */
+  --ease-settle: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @theme inline {
@@ -155,6 +158,156 @@
   .reticle-pulse {
     animation: reticle-pulse 1.6s ease-in-out infinite;
   }
+
+  /* Rise into place. --i staggers siblings. */
+  .enter {
+    animation: enter 560ms var(--ease-settle) both;
+    animation-delay: calc(var(--i, 0) * 70ms);
+  }
+
+  /* Below the fold: held until scrolled into view, then rises. */
+  .reveal-wait {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  .reveal-in {
+    animation: enter 700ms var(--ease-settle) both;
+    animation-delay: calc(var(--i, 0) * 80ms);
+  }
+
+  /* A bar or rule drawn from its left edge. */
+  .draw {
+    transform-origin: left center;
+    animation: draw 900ms var(--ease-settle) both;
+    animation-delay: calc(var(--i, 0) * 70ms + 150ms);
+  }
+
+  .fade-in {
+    animation: fade-in 220ms ease-out both;
+  }
+
+  /* Children arrive one after another, like lines being written into a ledger. */
+  .cascade > * {
+    animation: enter 480ms var(--ease-settle) both;
+  }
+  .cascade > :nth-child(2) {
+    animation-delay: 45ms;
+  }
+  .cascade > :nth-child(3) {
+    animation-delay: 90ms;
+  }
+  .cascade > :nth-child(4) {
+    animation-delay: 135ms;
+  }
+  .cascade > :nth-child(5) {
+    animation-delay: 180ms;
+  }
+  .cascade > :nth-child(6) {
+    animation-delay: 225ms;
+  }
+  .cascade > :nth-child(7) {
+    animation-delay: 270ms;
+  }
+  .cascade > :nth-child(8) {
+    animation-delay: 315ms;
+  }
+  .cascade > :nth-child(9) {
+    animation-delay: 360ms;
+  }
+  .cascade > :nth-child(10) {
+    animation-delay: 405ms;
+  }
+  .cascade > :nth-child(11) {
+    animation-delay: 450ms;
+  }
+  .cascade > :nth-child(12) {
+    animation-delay: 495ms;
+  }
+  .cascade > :nth-child(13) {
+    animation-delay: 540ms;
+  }
+  .cascade > :nth-child(14) {
+    animation-delay: 585ms;
+  }
+  .cascade > :nth-child(15) {
+    animation-delay: 630ms;
+  }
+  .cascade > :nth-child(16) {
+    animation-delay: 675ms;
+  }
+  .cascade > :nth-child(17) {
+    animation-delay: 720ms;
+  }
+  .cascade > :nth-child(18) {
+    animation-delay: 765ms;
+  }
+
+  /* Sheets slide up on a phone and settle onto the page on a laptop. */
+  .sheet-in {
+    animation: sheet-up 380ms var(--ease-settle) both;
+  }
+  @media (min-width: 40rem) {
+    .sheet-in {
+      animation: sheet-settle 320ms var(--ease-settle) both;
+    }
+  }
+
+  /* A state that just changed: a brief tint that fades. */
+  .flash {
+    animation: flash 900ms ease-out both;
+  }
+}
+
+@keyframes enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes draw {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes sheet-settle {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes flash {
+  from {
+    background-color: rgba(31, 36, 47, 0.06);
+  }
 }
 
 @keyframes reticle-pulse {
@@ -171,6 +324,19 @@
   .reticle-pulse {
     animation: none;
     opacity: 0.85;
+  }
+  .enter,
+  .cascade > *,
+  .reveal-in,
+  .draw,
+  .fade-in,
+  .sheet-in,
+  .flash {
+    animation: none;
+  }
+  .reveal-wait {
+    opacity: 1;
+    transform: none;
   }
   * {
     transition-duration: 0.01ms !important;
