@@ -262,3 +262,10 @@ export const REFERENCE_TREMOR: readonly { name: string; sigma: number; score: nu
   { name: "Resting on a surface", sigma: 0.00141, score: 14, pass: false },
   { name: "Genuine handheld", sigma: 0.27571, score: 2757, pass: true },
 ];
+
+/** Shown, word for word, in the banner, the receipt and the console whenever sensor telemetry is replayed. */
+export const REPLAY_DISCLOSURE =
+  "Sensor telemetry was replayed, not measured. This device has no accelerometer. A real claim from here is refused.";
+
+/** Shown wherever bundled footage stands in for a camera the device does not have. */
+export const FOOTAGE_DISCLOSURE = "Camera frames came from bundled footage, not this device's camera.";
