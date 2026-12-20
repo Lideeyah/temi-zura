@@ -1,0 +1,4 @@
+# The build script copies the on-device OCR engine into public/ before next build.
+[build]
+  command = "npm run build"
+  publish = ".next"
