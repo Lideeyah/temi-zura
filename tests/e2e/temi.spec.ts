@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { formatMoney, nairaToKobo } from "../../src/lib/format";
 import { seedState } from "../../src/lib/demo/seed";
-import { planReserve, quote } from "../../src/lib/settlement";
+import { deposit, planReserve, quote } from "../../src/lib/settlement";
 import { REPLAY_DISCLOSURE } from "../../src/lib/sweep";
 
 /** Fail the test on any console error or unhandled rejection. */
@@ -73,6 +73,35 @@ test("vault: switch persona, withdraw Tier 1 at zero fee, ledger row", async ({ 
   await page.getByTestId("withdraw-submit").click();
   await expect(page.getByTestId("tier1-balance")).toHaveText("₦0");
   await expect(page.getByTestId("ledger-row").first().getByTestId("ledger-fee")).toHaveText("₦0");
+  clean();
+});
+
+test("claim sheet: after a deposit, its Tier 1 matches the header and the quote is recomputed", async ({ page }) => {
+  const clean = watchConsole(page);
+  await page.goto("/vault");
+  await expect(page.getByTestId("tier1-balance")).toHaveText("₦595,000");
+
+  await page.getByTestId("open-deposit").click();
+  await page.getByTestId("fund-tab-simulate").click();
+  await page.getByTestId("simulate-deposit").click();
+  await expect(page.getByTestId("last-credit")).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  const seeded = seedState();
+  const mama = seeded.merchants["mama-tunde"];
+  const after = deposit(mama.book, seeded.pool, nairaToKobo(50_000));
+  const header = formatMoney(after.merchant.tier1);
+  await expect(page.getByTestId("tier1-balance")).toHaveText(header);
+
+  await page.getByTestId("open-claim").click();
+  await expect(page.getByTestId("claim-loss")).toHaveValue("900000");
+  await expect(page.getByTestId("quote-tier1-balance")).toHaveText(header);
+  expect(await page.getByTestId("quote-tier1-balance").textContent()).toBe(await page.getByTestId("tier1-balance").textContent());
+
+  const expected = quote(mama.book.assets[0].assetId, nairaToKobo(900_000), { ...after.merchant, assets: mama.book.assets }, after.pool);
+  await expect(page.getByTestId("quote-tier1-draw")).toHaveText(formatMoney(after.merchant.tier1));
+  await expect(page.getByTestId("quote-tier2-draw")).toHaveText(formatMoney(expected.tier2Draw));
+  await expect(page.getByTestId("quote-fee")).toHaveText(formatMoney(expected.settlementFee));
   clean();
 });
 
