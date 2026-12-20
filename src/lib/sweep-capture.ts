@@ -37,7 +37,7 @@ export async function requestMotionPermission(): Promise<boolean> {
   return true;
 }
 
-export function captureMotion(durationMs = SWEEP_DURATION_MS): Promise<MotionCapture> {
+export function captureMotion(durationMs = SWEEP_DURATION_MS, onSample?: (magnitude: number) => void): Promise<MotionCapture> {
   return new Promise((resolve) => {
     const result: MotionCapture = { accel: [], rotationSamples: [], events: 0 };
     let last = 0;
@@ -45,7 +45,9 @@ export function captureMotion(durationMs = SWEEP_DURATION_MS): Promise<MotionCap
       const a = event.accelerationIncludingGravity;
       if (!a || a.x === null || a.y === null || a.z === null) return;
       result.events++;
-      result.accel.push(Math.hypot(a.x, a.y, a.z));
+      const magnitude = Math.hypot(a.x, a.y, a.z);
+      result.accel.push(magnitude);
+      onSample?.(magnitude);
       const r = event.rotationRate;
       const now = event.timeStamp;
       const dt = last ? now - last : event.interval || 16;

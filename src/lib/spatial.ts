@@ -4,7 +4,7 @@
  * across. It is not a tolerance radius: a neighbouring cell fails.
  */
 
-import { cellArea, gridDisk, latLngToCell } from "h3-js";
+import { cellArea, cellToLatLng, greatCircleDistance, gridDisk, latLngToCell } from "h3-js";
 import { H3_RESOLUTION, MAX_FIX_ACCURACY_M } from "./constants";
 import { propertyAssetId } from "./hashing";
 
@@ -63,4 +63,10 @@ export function validateMeterNumber(input: string): { ok: true; meter: string } 
   if (!/^\d+$/.test(meter)) return { ok: false, error: "MeterNumberNotNumeric" };
   if (meter.length !== 11 && meter.length !== 13) return { ok: false, error: `MeterNumberLength(${meter.length}, 11 or 13)` };
   return { ok: true, meter };
+}
+
+/** Metres from a fix to the centre of a cell. Reported as metres because stepping into the open is the fix. */
+export function metresToCellCentre(fix: Pick<Fix, "lat" | "lng">, cell: string): number {
+  const [lat, lng] = cellToLatLng(cell);
+  return greatCircleDistance([fix.lat, fix.lng], [lat, lng], "m");
 }
