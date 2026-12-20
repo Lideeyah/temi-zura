@@ -18,13 +18,14 @@ export interface RegisteredAsset extends Asset {
   samplePlate?: string;
 }
 
-export interface RailAccount {
-  status: "pending" | "assigned";
-  customerCode: string;
-  customerId?: number;
-  accountNumber?: string;
-  bankName?: string;
-  accountName?: string;
+/** One deposit in flight: an account number Paystack issued for this amount only. It expires. */
+export interface PendingDeposit {
+  reference: string;
+  amount: number;
+  accountNumber: string;
+  accountName: string;
+  bankName: string;
+  expiresAt: string;
   requestedAt: string;
 }
 
@@ -34,8 +35,10 @@ export interface Merchant {
   market: string;
   trade: string;
   phone: { jurisdiction: JurisdictionCode; national: string };
+  /** Sent to Paystack with each deposit charge. */
+  email: string;
   book: Omit<MerchantBook, "assets"> & { assets: RegisteredAsset[] };
-  rail?: RailAccount;
+  pendingDeposit?: PendingDeposit;
 }
 
 export type LedgerKind = "deposit" | "registration" | "sweep" | "settlement" | "withdrawal";
@@ -155,6 +158,7 @@ export function seedState(): DemoState {
         market: "Balogun Market",
         trade: "Tailoring",
         phone: { jurisdiction: "NG", national: "8034127765" },
+        email: "mama-tunde@example.com",
         book: {
           tier1: n(595_000),
           tier2Contributed: n(105_000),
@@ -169,6 +173,7 @@ export function seedState(): DemoState {
         market: "Alaba International",
         trade: "Electronics",
         phone: { jurisdiction: "NG", national: "8065590213" },
+        email: "chidi@example.com",
         book: {
           tier1: n(340_000),
           tier2Contributed: n(60_000),

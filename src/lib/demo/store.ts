@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 import { deposit, settle, withdrawTier1, type MerchantBook, type Quote, type Split } from "../settlement";
-import { seedState, type DemoState, type LedgerEntry, type Merchant, type MerchantId, type RailAccount, type RegisteredAsset } from "./seed";
+import { seedState, type DemoState, type LedgerEntry, type Merchant, type MerchantId, type PendingDeposit, type RegisteredAsset } from "./seed";
 
 const STORAGE_KEY = "temi.demo.v1";
 
@@ -242,7 +242,8 @@ export const actions = {
     return credited;
   },
 
-  setRail(merchantId: MerchantId, rail: RailAccount) {
-    update((s) => withMerchant(s, merchantId, { ...s.merchants[merchantId], rail }));
+  /** Hold, or clear, the one deposit a merchant has in flight. */
+  setPendingDeposit(merchantId: MerchantId, pendingDeposit: PendingDeposit | undefined) {
+    update((s) => withMerchant(s, merchantId, { ...s.merchants[merchantId], pendingDeposit }));
   },
 };
