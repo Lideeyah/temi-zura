@@ -5,7 +5,8 @@ import { Cog, Store } from "lucide-react";
 import { INSTANT_TIER2_CAP_BPS, PROTOCOL_SETTLEMENT_FEE_BPS } from "@/lib/constants";
 import { activeMerchant, actions, getDemo, useDemo } from "@/lib/demo/store";
 import type { MerchantId } from "@/lib/demo/seed";
-import { formatBps, formatBpsShort, formatMoney, formatMoneyExact, nairaToKobo, parseMoneyInput } from "@/lib/format";
+import { formatBps, formatBpsShort, formatMoney, formatMoneyExact, parseMoneyInput } from "@/lib/format";
+import { suggestedClaimLoss } from "@/lib/demo/claim-default";
 import { REPLAY_DISCLOSURE } from "@/lib/sweep";
 import { quote as quoteClaim, SettlementError, type Quote } from "@/lib/settlement";
 import { Badge, Button, cx, Field, ICON, MetricRow, Notice, TextInput } from "../ui/primitives";
@@ -14,8 +15,6 @@ import { VaultSkeleton } from "../vault/skeleton";
 import { IdentityGate, type IdentityResult } from "./identity-gate";
 import { Receipt, type ReceiptData } from "./receipt";
 import { SweepPanel, type GateState, type SweepAttempt } from "./sweep-panel";
-
-const DEFAULT_MUTUAL_TOP_UP = nairaToKobo(305_000);
 
 function sweepLedgerEntry(attempt: SweepAttempt) {
   const v = attempt.verdict;
@@ -69,15 +68,15 @@ function ClaimFlow({ merchantId, onBusyChange }: { merchantId: MerchantId; onBus
 
   useEffect(() => {
     if (!asset) return;
-    const suggestion = Math.min(asset.declaredValue, merchant.book.tier1 + DEFAULT_MUTUAL_TOP_UP);
-    setLossText(formatMoneyExact(suggestion));
+    setLossText(formatMoneyExact(suggestedClaimLoss(asset)));
     setSweep(null);
     setIdentity(null);
     setReceipt(null);
-    // Suggest once per asset; later balance changes should not overwrite what was typed.
+    // Suggest once per asset. The suggestion never reads a balance, so a deposit cannot change the claim.
   }, [asset?.assetId]);
 
   const loss = parseMoneyInput(lossText);
+  // Recomputed from the live book and pool on every render, so it always agrees with the header.
   const quoted = useMemo((): { ok: true; q: Quote } | { ok: false; error: string } | null => {
     // Once settled, show the quote that was settled, not one recomputed against the new balance.
     if (receipt) return { ok: true, q: receipt.quote };
@@ -119,17 +118,24 @@ function ClaimFlow({ merchantId, onBusyChange }: { merchantId: MerchantId; onBus
   const canSettle = sweepValid && identity?.pass === true && quoted?.ok === true && !receipt;
 
   function settle() {
-    if (!canSettle || !quoted?.ok || !sweep) return;
+    if (!canSettle || !quoted?.ok || !sweep || loss === null) return;
+    // Recompute against the store as it is at this instant, not the last render.
     const before = getDemo();
     const m = before.merchants[merchantId];
-    const credited = actions.settleClaim(merchantId, quoted.q, sweep.evidenceHash);
+    let q: Quote;
+    try {
+      q = quoteClaim(asset.assetId, loss, m.book, before.pool);
+    } catch {
+      return;
+    }
+    const credited = actions.settleClaim(merchantId, q, sweep.evidenceHash);
     const after = getDemo().merchants[merchantId];
     setReceipt({
       at: new Date().toISOString(),
       merchantName: m.name,
       assetLabel: asset.label,
       assetId: asset.assetId,
-      quote: quoted.q,
+      quote: q,
       tier1Before: m.book.tier1,
       tier1After: after.book.tier1,
       pool: before.pool.balance,
@@ -193,8 +199,16 @@ function ClaimFlow({ merchantId, onBusyChange }: { merchantId: MerchantId; onBus
 
           {quoted?.ok ? (
             <div className="enter rounded-control border border-hairline bg-paper-raised px-3.5 py-3" data-testid="claim-quote">
-              <MetricRow label="From your Tier 1" value={formatMoney(quoted.q.tier1Draw)} />
-              <MetricRow label="From the mutual buffer" value={formatMoney(quoted.q.tier2Draw)} tone="moss" />
+              <MetricRow
+                label={receipt ? "Your Tier 1 at settlement" : "Your Tier 1 now"}
+                value={<span data-testid="quote-tier1-balance">{formatMoney(receipt ? receipt.tier1Before : merchant.book.tier1)}</span>}
+              />
+              <MetricRow label="From your Tier 1" value={<span data-testid="quote-tier1-draw">{formatMoney(quoted.q.tier1Draw)}</span>} />
+              <MetricRow
+                label="From the mutual buffer"
+                value={<span data-testid="quote-tier2-draw">{formatMoney(quoted.q.tier2Draw)}</span>}
+                tone="moss"
+              />
               <MetricRow
                 label={`Fee · ${formatBps(PROTOCOL_SETTLEMENT_FEE_BPS)} of the mutual draw`}
                 value={<span data-testid="quote-fee">{formatMoney(quoted.q.settlementFee)}</span>}
