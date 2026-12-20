@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatBps, formatMoney, nairaToKobo, parseMoneyInput } from "@/lib/format";
+import { formatBps, formatMoney, formatMoneyExact, nairaToKobo, parseMoneyInput } from "@/lib/format";
 
 describe("formatMoney", () => {
   it("formats whole naira from kobo", () => {
@@ -8,16 +8,24 @@ describe("formatMoney", () => {
     expect(formatMoney(0)).toBe("₦0");
   });
 
-  it("shows kobo only when present, unless asked", () => {
+  it("shows whole naira by default, rounding half up for display", () => {
     expect(formatMoney(457_500)).toBe("₦4,575");
-    expect(formatMoney(457_550)).toBe("₦4,575.50");
-    expect(formatMoney(5)).toBe("₦0.05");
+    expect(formatMoney(457_549)).toBe("₦4,575");
+    expect(formatMoney(457_550)).toBe("₦4,576");
+    expect(formatMoney(457_550, { decimals: "auto" })).toBe("₦4,575.50");
+    expect(formatMoney(5, { decimals: "auto" })).toBe("₦0.05");
     expect(formatMoney(nairaToKobo(10), { decimals: "always" })).toBe("₦10.00");
-    expect(formatMoney(457_550, { decimals: "never" })).toBe("₦4,575");
+  });
+
+  it("keeps an exact form for anything parsed back", () => {
+    expect(formatMoneyExact(59_500_000)).toBe("595000");
+    expect(formatMoneyExact(457_550)).toBe("4575.50");
+    expect(parseMoneyInput(formatMoneyExact(457_551))).toBe(457_551);
   });
 
   it("signs and other currencies", () => {
     expect(formatMoney(-150, { decimals: "always" })).toBe("−₦1.50");
+    expect(formatMoney(-20)).toBe("₦0");
     expect(formatMoney(100, { signed: true })).toBe("+₦1");
     expect(formatMoney(123_456, { currency: "GHS" })).toBe("GH₵1,234.56");
     expect(formatMoney(100_000, { currency: "USD" })).toBe("$1,000");

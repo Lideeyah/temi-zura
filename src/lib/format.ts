@@ -17,11 +17,15 @@ const SYMBOLS: Record<CurrencyCode, string> = {
 
 const MINOR_PER_MAJOR = 100;
 
+/** Naira and shillings read wrong with minor units, so they show whole units by default. */
+const WHOLE_BY_DEFAULT: Record<CurrencyCode, boolean> = { NGN: true, KES: true, GHS: false, USD: false };
+
 export interface MoneyFormatOptions {
   currency?: CurrencyCode;
   /**
-   * "auto" shows minor units only when they are non-zero,
-   * "always" always shows two decimals, "never" drops them (truncating toward zero).
+   * "auto" shows minor units only when they are non-zero, "always" always shows
+   * two decimals, "never" rounds half-up to whole units. Defaults to "never" for
+   * NGN and KES, "auto" otherwise. Display only: never parse a rounded figure back.
    */
   decimals?: "auto" | "always" | "never";
   /** Prefix positive amounts with +. */
@@ -37,20 +41,35 @@ function group(digits: string): string {
   return out;
 }
 
-/** Format an integer amount of minor units, e.g. 350000000 kobo -> "₦3,500,000". */
+/** Format an integer amount of minor units for display, e.g. 350000000 kobo -> "₦3,500,000". */
 export function formatMoney(minor: number, options: MoneyFormatOptions = {}): string {
   if (!Number.isSafeInteger(minor)) {
     throw new TypeError(`formatMoney expects integer minor units, got ${minor}`);
   }
-  const { currency = "NGN", decimals = "auto", signed = false } = options;
+  const { currency = "NGN", signed = false } = options;
+  const decimals = options.decimals ?? (WHOLE_BY_DEFAULT[currency] ? "never" : "auto");
   const negative = minor < 0;
+  const abs = Math.abs(minor);
+  let major = Math.floor(abs / MINOR_PER_MAJOR);
+  const cents = abs - major * MINOR_PER_MAJOR;
+  if (decimals === "never" && cents >= MINOR_PER_MAJOR / 2) major += 1;
+  const showCents = decimals === "always" || (decimals === "auto" && cents !== 0);
+  const body = `${group(String(major))}${showCents ? `.${String(cents).padStart(2, "0")}` : ""}`;
+  const isZero = major === 0 && (!showCents || cents === 0);
+  const sign = negative && !isZero ? "−" : signed && minor > 0 ? "+" : "";
+  return `${sign}${SYMBOLS[currency]}${body}`;
+}
+
+/**
+ * Exact, unrounded and without a symbol: "595000" or "4575.50". Use this for
+ * anything that will be parsed back into an amount, such as prefilling an input.
+ */
+export function formatMoneyExact(minor: number): string {
+  if (!Number.isSafeInteger(minor)) throw new TypeError(`formatMoneyExact expects integer minor units, got ${minor}`);
   const abs = Math.abs(minor);
   const major = Math.floor(abs / MINOR_PER_MAJOR);
   const cents = abs - major * MINOR_PER_MAJOR;
-  const showCents = decimals === "always" || (decimals === "auto" && cents !== 0);
-  const body = `${group(String(major))}${showCents ? `.${String(cents).padStart(2, "0")}` : ""}`;
-  const sign = negative ? "−" : signed && minor > 0 ? "+" : "";
-  return `${sign}${SYMBOLS[currency]}${body}`;
+  return `${minor < 0 ? "-" : ""}${major}${cents ? `.${String(cents).padStart(2, "0")}` : ""}`;
 }
 
 /** Whole naira to kobo. */
