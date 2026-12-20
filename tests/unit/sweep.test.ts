@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { MIN_JITTER_VARIANCE, MIN_PARALLAX_SCORE } from "@/lib/constants";
-import { recordedHandheldTrace, renderScene } from "@/lib/footage";
+import { syntheticHandheldTrace, renderScene } from "@/lib/footage";
 import {
   REFERENCE_PARALLAX,
   REFERENCE_TREMOR,
+  REPLAY_DISCLOSURE,
   analyseFrames,
   columnProfile,
   estimateShift,
@@ -45,8 +46,8 @@ describe("gate 1, handheld tremor", () => {
     expect(tremorGate(jitterScore([])).pass).toBe(false);
   });
 
-  it("measures the recorded handheld trace at 2757", () => {
-    expect(jitterScore(recordedHandheldTrace().accel)).toBe(2757);
+  it("measures the synthetic handheld trace at 2757", () => {
+    expect(jitterScore(syntheticHandheldTrace().accel)).toBe(2757);
   });
 });
 
@@ -93,7 +94,7 @@ describe("gate 2, motion parallax", () => {
   });
 
   it("separates a real depth scene from a flat plane, blank frames and a static camera", () => {
-    const trace = recordedHandheldTrace();
+    const trace = syntheticHandheldTrace();
     const rotation = integrateRotation(trace.rotationRates);
     const verdict = (kind: "depth" | "flat" | "blank" | "static", sensors: boolean) =>
       evaluateSweep({
@@ -110,5 +111,31 @@ describe("gate 2, motion parallax", () => {
     expect(verdict("flat", true).parallax.pass).toBe(false);
     expect(verdict("blank", true).parallax.value).toBe(200);
     expect(verdict("static", false).parallax.value).toBe(0);
+  });
+});
+
+describe("the evaluator replay", () => {
+  it("passes on its two substitutes alone: the synthetic trace and the bundled depth footage", () => {
+    const trace = syntheticHandheldTrace();
+    const verdict = evaluateSweep({
+      accelMagnitudes: trace.accel,
+      rotationDeg: integrateRotation(trace.rotationRates),
+      frames: analyseFrames(renderScene("depth")),
+    });
+    expect(verdict.tremor.pass).toBe(true);
+    expect(verdict.parallax.pass).toBe(true);
+  });
+
+  it("a stationary camera with no motion sensors is refused before any replay", () => {
+    const verdict = evaluateSweep({ accelMagnitudes: [], rotationDeg: 0, frames: analyseFrames(renderScene("static")) });
+    expect(verdict.tremor).toMatchObject({ pass: false, error: "TremorAttestationFailed(0, 100)" });
+    expect(verdict.parallax.pass).toBe(false);
+  });
+
+  it("names both substitutes and still states that a real claim is refused", () => {
+    expect(REPLAY_DISCLOSURE).toContain("synthetic handheld trace replaced this device's motion sensors");
+    expect(REPLAY_DISCLOSURE).toContain("bundled sample footage replaced its camera frames");
+    expect(REPLAY_DISCLOSURE).toContain("a real claim from it is refused");
+    expect(REPLAY_DISCLOSURE).not.toMatch(/recorded/i);
   });
 });

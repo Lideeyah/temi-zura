@@ -154,13 +154,13 @@ test("sweep: evaluator mode refuses first, spoof refuses, valid replay settles",
   await expect(page.getByTestId("gate-parallax")).toContainText("ParallaxAttestationFailed(455, 850)");
   await expect(page.getByTestId("claim-settle")).toBeDisabled();
 
-  // Valid: live camera, replayed sensors, labelled.
+  // Valid only on labelled substitutes: synthetic motion and bundled footage.
   await page.getByTestId("sweep-replay").click();
   await expect(page.getByTestId("gate-parallax")).toHaveAttribute("data-state", "pass", { timeout: 15_000 });
   await expect(page.getByTestId("gate-tremor")).toHaveAttribute("data-state", "pass");
   await expect(page.getByTestId("replay-disclosure")).toHaveText(REPLAY_DISCLOSURE);
   await expect(page.getByTestId("sweep-console")).toContainText(REPLAY_DISCLOSURE);
-  await expect(page.getByTestId("sweep-console")).toContainText("camera live");
+  await expect(page.getByTestId("sweep-console")).toContainText("replayed · camera footage");
 
   await page.getByTestId("identity-read").click();
   await expect(page.getByTestId("gate-identity")).toHaveAttribute("data-state", "pass", { timeout: 60_000 });
