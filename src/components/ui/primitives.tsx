@@ -70,7 +70,7 @@ const BUTTON: Record<ButtonVariant, string> = {
 };
 
 const BUTTON_BASE =
-  "focus-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-control px-4 py-2.5 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-150 disabled:cursor-not-allowed disabled:opacity-45";
+  "focus-ring inline-flex min-h-10 items-center justify-center gap-2 rounded-control px-4 py-2.5 text-[13px] font-medium tracking-[-0.01em] transition-[background-color,color,transform] duration-150 active:translate-y-px disabled:cursor-not-allowed disabled:opacity-45 disabled:active:translate-y-0";
 
 export function Button({
   variant = "solid",
@@ -154,7 +154,7 @@ export function Notice({
   ...props
 }: { tone?: Tone; icon?: ReactNode; title: ReactNode } & Omit<ComponentProps<"div">, "title">) {
   return (
-    <div className={cx("rounded-r-control border-l-2 px-3.5 py-3", LEFT_BORDER[tone], TONE[tone].tint, className)} {...props}>
+    <div className={cx("enter rounded-r-control border-l-2 px-3.5 py-3", LEFT_BORDER[tone], TONE[tone].tint, className)} {...props}>
       <div className={cx("flex items-start gap-2", TONE[tone].text)}>
         {icon ? <span className="mt-[1px] shrink-0">{icon}</span> : null}
         <p className="tabular text-[12px] leading-snug font-medium break-words">{title}</p>
@@ -208,7 +208,7 @@ export function Modal({
   const width = { md: "sm:max-w-md", lg: "sm:max-w-lg", xl: "sm:max-w-3xl" }[size];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim sm:items-center sm:p-6" onMouseDown={(e) => {
+    <div className="fade-in fixed inset-0 z-50 flex items-end justify-center bg-scrim sm:items-center sm:p-6" onMouseDown={(e) => {
       if (e.target === e.currentTarget && dismissable) onClose();
     }}>
       <div
@@ -219,7 +219,7 @@ export function Modal({
         tabIndex={-1}
         data-testid={testId}
         className={cx(
-          "flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[10px] border border-hairline bg-card outline-none sm:rounded-card",
+          "sheet-in flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-[10px] border border-hairline bg-card outline-none sm:rounded-card",
           width,
         )}
       >
@@ -276,7 +276,7 @@ export function Tabs<T extends string>({
           >
             <span className="block text-[12.5px] font-medium">{tab.label}</span>
             {tab.hint ? <span className="mt-0.5 block text-[11px] leading-snug text-slate-soft">{tab.hint}</span> : null}
-            {selected ? <span className="absolute inset-x-0 -bottom-px h-[2px] bg-ink" aria-hidden /> : null}
+            {selected ? <span className="draw absolute inset-x-0 -bottom-px h-[2px] bg-ink [--i:-2]" aria-hidden /> : null}
           </button>
         );
       })}
@@ -403,7 +403,7 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.id)}
             data-testid={o.testId}
             className={cx(
-              "focus-ring min-h-9 rounded-chip px-3 text-[12.5px] whitespace-nowrap transition-colors duration-150",
+              "focus-ring min-h-9 rounded-chip px-3 text-[12.5px] whitespace-nowrap transition-colors duration-200",
               stretch && "flex-1",
               selected ? "bg-ink text-paper" : "text-slate-strong hover:bg-ink/[0.04]",
             )}
