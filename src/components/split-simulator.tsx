@@ -5,6 +5,7 @@ import { ASSET_PRESETS, CATEGORY_COPY, SIMULATOR_HORIZON, SIMULATOR_VALUE } from
 import { LIFETIME_DEPOSIT_MULTIPLE, TIER1_SPLIT_BPS, TIER1_WITHDRAWAL_FEE_BPS } from "@/lib/constants";
 import { formatBps, formatBpsShort, formatMoney, nairaToKobo } from "@/lib/format";
 import { planReserve, reserveTargetBps, settlementFee, type ReserveCategory } from "@/lib/settlement";
+import { CountUpMoney } from "./motion/count-up";
 import { Card, cx, MetricRow, Segmented, StatusDot } from "./ui/primitives";
 
 /**
@@ -22,7 +23,7 @@ export function SplitSimulator() {
   const monthsLabel = `${months} ${months === 1 ? "month" : "months"}`;
 
   return (
-    <Card aria-labelledby="sim-title" className="self-start">
+    <Card aria-labelledby="sim-title">
       <div className="p-5 sm:p-7">
         <p className="eyebrow">Reserve sizing</p>
         <h2 id="sim-title" className="mt-1 text-[15px] font-semibold tracking-[-0.02em]">
@@ -132,15 +133,15 @@ export function SplitSimulator() {
 
       <div className="border-t border-hairline bg-paper-raised p-5 sm:p-7">
         <p className="eyebrow">Reserve target · {formatBpsShort(reserveTargetBps(category))} of value</p>
-        <p className="tabular mt-1 text-[30px] leading-none font-medium tracking-[-0.03em]" data-testid="sim-target">
-          {formatMoney(plan.target)}
+        <p className="mt-1 text-[30px] leading-none font-medium tracking-[-0.03em]">
+          <CountUpMoney kobo={plan.target} duration={420} testId="sim-target" />
         </p>
-        <div className="mt-4 flex h-1.5 overflow-hidden rounded-dot bg-hairline" aria-hidden>
+        <div className="draw mt-4 flex h-1.5 overflow-hidden rounded-dot bg-hairline" style={{ "--i": 4 } as React.CSSProperties} aria-hidden>
           <div className="bg-ink" style={{ width: `${TIER1_SPLIT_BPS / 100}%` }} />
           <div className="bg-moss" style={{ width: `${tier2Bps / 100}%` }} />
         </div>
         <div className="mt-3">
-          <MetricRow label="Monthly contribution" value={<span data-testid="sim-monthly">{formatMoney(plan.monthly)}</span>} strong />
+          <MetricRow label="Monthly contribution" value={<CountUpMoney kobo={plan.monthly} duration={420} testId="sim-monthly" />} strong />
           <MetricRow
             label={
               <span className="flex items-center gap-1.5">

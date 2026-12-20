@@ -3,6 +3,8 @@ import { Footer, TopBar } from "@/components/site/top-bar";
 import { SplitSimulator } from "@/components/split-simulator";
 import { Badge, ButtonLink, Card, ICON, MetricRow } from "@/components/ui/primitives";
 import { seedState } from "@/lib/demo/seed";
+import { Reveal } from "@/components/motion/reveal";
+import { stagger } from "@/components/motion/stagger";
 import {
   INSTANT_TIER2_CAP_BPS,
   LIFETIME_DEPOSIT_MULTIPLE,
@@ -84,16 +86,18 @@ export default function Home() {
         {/* Hero: the claim left, the reserve-sizing calculator right. */}
         <section className="mx-auto grid max-w-[1180px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:gap-14">
           <div>
-            <p className="eyebrow">Tèmi · Yorùbá for “mine”</p>
-            <h1 className="mt-4 max-w-[15ch] text-[38px] leading-[1.04] font-semibold tracking-[-0.04em] sm:text-[52px] lg:text-[58px]">
+            <p className="eyebrow enter" style={stagger(0)}>
+              Tèmi · Yorùbá for “mine”
+            </p>
+            <h1 style={stagger(1)} className="enter mt-4 max-w-[15ch] text-[38px] leading-[1.04] font-semibold tracking-[-0.04em] sm:text-[52px] lg:text-[58px]">
               Self-insurance for people who hate losing money.
             </h1>
-            <p className="mt-6 max-w-[52ch] text-[15px] leading-relaxed text-slate-strong sm:text-[16px]">
+            <p style={stagger(2)} className="enter mt-6 max-w-[52ch] text-[15px] leading-relaxed text-slate-strong sm:text-[16px]">
               A premium is money handed to someone else, and it is gone whether or not a loss ever comes. Tèmi keeps{" "}
               {formatBpsShort(TIER1_SPLIT_BPS)} of every deposit as your own reserve, withdrawable any day at no cost, and pools{" "}
               {formatBpsShort(tier2Bps)} to cover a loss that arrives before you have saved for it.
             </p>
-            <div className="mt-8 flex flex-wrap gap-2">
+            <div style={stagger(3)} className="enter mt-8 flex flex-wrap gap-2">
               <ButtonLink href="/vault">
                 Open the vault <ArrowRight {...ICON} aria-hidden />
               </ButtonLink>
@@ -101,8 +105,8 @@ export default function Home() {
                 Read the mechanism
               </ButtonLink>
             </div>
-            <p className="mt-3 text-[11.5px] text-slate-strong">Two merchants are already set up for you. Nothing to sign up for.</p>
-            <ul className="mt-8 flex flex-wrap gap-x-6 gap-y-2.5 border-t border-hairline pt-5">
+            <p style={stagger(3)} className="enter mt-3 text-[11.5px] text-slate-strong">Two merchants are already set up for you. Nothing to sign up for.</p>
+            <ul style={stagger(4)} className="enter mt-8 flex flex-wrap gap-x-6 gap-y-2.5 border-t border-hairline pt-5">
               {assurances.map(({ icon: Icon, label }) => (
                 <li key={label} className="flex items-center gap-1.5 text-[12px] text-slate-strong">
                   <Icon {...ICON} size={13} className="text-moss" aria-hidden />
@@ -111,23 +115,26 @@ export default function Home() {
               ))}
             </ul>
           </div>
-          <SplitSimulator />
+          <div style={stagger(2)} className="enter self-start">
+            <SplitSimulator />
+          </div>
         </section>
 
         {/* The figures the product runs on. */}
         <section className="border-y border-hairline">
           <div className="mx-auto grid max-w-[1180px] grid-cols-2 gap-x-6 gap-y-4 px-5 py-6 sm:grid-cols-3 sm:px-8 lg:grid-cols-6">
-            {strip.map((s) => (
-              <div key={s.label} className="min-w-0">
+            {strip.map((s, i) => (
+              <Reveal key={s.label} index={i} className="min-w-0">
                 <p className="eyebrow">{s.label}</p>
                 <p className="tabular mt-1 text-[15px] font-medium">{s.value}</p>
-              </div>
+              </Reveal>
             ))}
           </div>
         </section>
 
         {/* The problem. */}
         <section className="mx-auto max-w-[1180px] px-5 py-14 sm:px-8 sm:py-20">
+          <Reveal>
           <p className="eyebrow">The problem</p>
           <h2 className="mt-3 max-w-[30ch] text-[26px] leading-[1.16] font-semibold tracking-[-0.03em] sm:text-[32px]">
             A trader in Balogun Market owns a generator worth <span className="tabular">{formatMoney(nairaToKobo(3_500_000))}</span>. It is
@@ -137,13 +144,16 @@ export default function Home() {
             The same is true of a seamstress&rsquo;s machine, and of the shop itself. Commercial cover fails all of them the same
             four ways.
           </p>
+          </Reveal>
           <div className="mt-8 grid gap-3 sm:grid-cols-2">
-            {problems.map(({ icon: Icon, title, body }) => (
-              <Card key={title} className="p-5 sm:p-7">
-                <Icon {...ICON} className="text-rust" aria-hidden />
-                <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.02em]">{title}</h3>
-                <p className="mt-1.5 text-[13px] leading-relaxed text-slate-strong">{body}</p>
-              </Card>
+            {problems.map(({ icon: Icon, title, body }, i) => (
+              <Reveal key={title} index={i % 2}>
+                <Card className="h-full p-5 sm:p-7">
+                  <Icon {...ICON} className="text-rust" aria-hidden />
+                  <h3 className="mt-3 text-[15px] font-semibold tracking-[-0.02em]">{title}</h3>
+                  <p className="mt-1.5 text-[13px] leading-relaxed text-slate-strong">{body}</p>
+                </Card>
+              </Reveal>
             ))}
           </div>
         </section>
@@ -151,6 +161,7 @@ export default function Home() {
         {/* How it works. */}
         <section className="border-t border-hairline bg-paper-raised">
           <div className="mx-auto max-w-[1180px] px-5 py-14 sm:px-8 sm:py-20">
+            <Reveal>
             <p className="eyebrow">How it works</p>
             <h2 className="mt-3 max-w-[30ch] text-[26px] leading-[1.16] font-semibold tracking-[-0.03em] sm:text-[32px]">
               One rule separates a reserve from a premium.
@@ -160,13 +171,14 @@ export default function Home() {
               loss, the claim costs {formatMoney(0)}. Tèmi holds the funds; what makes it a reserve is that the money stays
               yours, withdrawable on demand at zero fee.
             </p>
+            </Reveal>
             <ol className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               {steps.map((step, i) => (
-                <li key={step.title} className="rounded-card border border-hairline bg-card p-5">
+                <Reveal as="li" key={step.title} index={i} className="rounded-card border border-hairline bg-card p-5">
                   <p className="tabular text-[12px] text-slate-soft">{String(i + 1).padStart(2, "0")}</p>
                   <h3 className="mt-2 text-[15px] font-semibold tracking-[-0.02em]">{step.title}</h3>
                   <p className="mt-1.5 text-[12.5px] leading-relaxed text-slate-strong">{step.body}</p>
-                </li>
+                </Reveal>
               ))}
             </ol>
           </div>
@@ -175,7 +187,7 @@ export default function Home() {
         {/* Closing: the copy names two merchants, so the right half shows them. */}
         <section className="border-t border-hairline">
           <div className="mx-auto grid max-w-[1180px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-14">
-            <div className="max-w-[46ch]">
+            <Reveal className="max-w-[46ch]">
               <Badge tone="ochre">Paystack test mode · no real money</Badge>
               <h2 className="mt-4 text-[26px] leading-[1.16] font-semibold tracking-[-0.03em] sm:text-[32px]">
                 Try it as Mama Tunde or Chidi.
@@ -186,10 +198,10 @@ export default function Home() {
               <ButtonLink href="/vault" className="mt-6">
                 Open the vault <ArrowRight {...ICON} aria-hidden />
               </ButtonLink>
-            </div>
+            </Reveal>
             <ul className="grid gap-3 sm:grid-cols-2">
-              {Object.values(seeded.merchants).map((m) => (
-                <li key={m.id}>
+              {Object.values(seeded.merchants).map((m, i) => (
+                <Reveal as="li" key={m.id} index={i + 1}>
                   <Card className="p-5">
                     <p className="eyebrow">
                       {m.market} · {m.trade}
@@ -203,7 +215,7 @@ export default function Home() {
                       ))}
                     </div>
                   </Card>
-                </li>
+                </Reveal>
               ))}
             </ul>
           </div>
