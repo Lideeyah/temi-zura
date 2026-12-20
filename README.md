@@ -96,7 +96,7 @@ The floor is `MIN_JITTER_VARIANCE = 100`, and there is no upper bound. The gate 
 | Reference reading | σ | Score | Verdict |
 | --- | --- | --- | --- |
 | Resting on a surface | 0.00141 | 14 | Refused: `TremorAttestationFailed(14, 100)` |
-| Genuine handheld | 0.27571 | 2757 | Passes |
+| Synthetic handheld trace | 0.27571 | 2757 | Passes |
 | No accelerometer readings | none | 0 | Refused: `TremorAttestationFailed(0, 100)` |
 
 ### Gate 2: motion parallax
@@ -138,11 +138,11 @@ For property, the location fix must be no worse than ±100 m, so a fix of ±412.
 
 A judge on a laptop has no accelerometer or gyroscope the browser can read, so the gates refuse them, and the app does not skip this. The first sweep always runs on the real sensors. On a device that reports no motion readings it fails gate 1 with `TremorAttestationFailed(0, 100)` and fails gate 2 with a score no higher than 800. The replay control does not exist until that real attempt has been refused on a device that reported no motion events.
 
-After that refusal, a steel **Evaluator mode** notice offers **Replay sensor telemetry, labelled**. It substitutes only the accelerometer and gyroscope. The camera stays live, so gate 2 is still computed from frames this device captured, and gate 3 still has to match. The substituted trace is synthetic, not a recording of a phone: `recordedHandheldTrace()` in [`src/lib/footage.ts`](src/lib/footage.ts) computes 180 samples from sine curves at 60 Hz that measure 2757 on gate 1. When it is used, this text appears in a notice under the sweep, in the sweep console, in the receipt and in the browser console:
+After that refusal, a steel **Evaluator mode** notice quotes the measured refusals, such as `TremorAttestationFailed(0, 100) · ParallaxAttestationFailed(0, 850)` for a webcam on a desk, and offers **Replay with labelled substitutes**. The replay substitutes two inputs. A synthetic handheld trace replaces the accelerometer and gyroscope: `syntheticHandheldTrace()` in [`src/lib/footage.ts`](src/lib/footage.ts) computes 180 samples from sine curves at 60 Hz, and they measure 2757 on gate 1. It is not a recording of any device. Bundled sample footage of the depth scene replaces the camera frames, and the viewfinder plays that footage under the caption `Bundled sample footage · not this camera` instead of showing the live camera. Because neither input depends on the laptop moving, the replay passes gates 1 and 2 on a laptop that sits still, scoring 939 on gate 2. Gate 3 still has to match. The disclosure names both substitutes and appears under the sweep, in the sweep console, on the receipt, in the ledger and in the browser console:
 
-> Sensor telemetry was replayed, not measured. This device has no accelerometer. A real claim from here is refused.
+> Replayed, not measured. A synthetic handheld trace replaced this device's motion sensors, and bundled sample footage replaced its camera frames. This device reported no motion sensors, so a real claim from it is refused.
 
-On a device with no camera, bundled footage stands in for the frames, and the app shows `Camera frames came from bundled footage, not this device's camera.` **Attempt spoof** sweeps bundled footage of a single flat plane, with the same synthetic handheld trace standing in for the hand, so gate 1 passes. It is refused at gate 2 with `ParallaxAttestationFailed(455, 850)`.
+The refused real attempt stays in the sweep console above the replay. On a device with no camera at all, bundled footage stands in for the frames of a real sweep, and the app shows `Camera frames came from bundled footage, not this device's camera.` **Attempt spoof** sweeps bundled footage of a single flat plane, with the same synthetic handheld trace standing in for the hand, so gate 1 passes. It is refused at gate 2 with `ParallaxAttestationFailed(455, 850)`.
 
 ## Architecture
 
@@ -181,12 +181,12 @@ src/
     claim/                        claim sheet, sweep panel, identity gate, receipt
     register/                     machinery and property registration, plate reader
     vault/                        dashboard, deposit and withdraw sheets, ledger, header
-    instruments/                  viewfinder, accelerometer trace
+    instruments/                  viewfinder, accelerometer trace, footage player for substituted frames
     ui/primitives.tsx             buttons, notices, sheets, tabs, metric rows
     motion/                       entrance and count-up motion, off under reduced motion
 scripts/vendor-ocr.mjs            copies the OCR engine and English model into public/
 tests/unit/                       Vitest suites
-tests/e2e/                        Playwright spec and fake-camera fixture
+tests/e2e/                        Playwright specs and the two fake-camera fixtures
 ```
 
 ## Verification
@@ -203,13 +203,13 @@ This runs the TypeScript compiler over the whole project with `--noEmit`.
 npm test
 ```
 
-This runs 93 Vitest tests in 10 files and 24 `describe` blocks, with 236 `expect` calls written in the sources. `it.each` rows count as separate tests.
+This runs 96 Vitest tests in 10 files and 25 `describe` blocks, with 244 `expect` calls written in the sources. `it.each` rows count as separate tests.
 
 | File | Tests | What it proves |
 | --- | --- | --- |
 | `settlement.test.ts` | 24 | The 85/15 split never drifts a kobo. Tier 1 withdrawal costs exactly 0. The fee is 1.50% of the Tier 2 draw and 0 on Tier 1. Each of the four invariant terms binds in its own case. The lifetime cap holds across three assets. A seeded random sequence of operations never goes negative or pays more than the pool. |
 | `claim-quote.test.ts` | 3 | The ₦40,000 deposit and ₦900,000 claim worked through above. |
-| `sweep.test.ts` | 16 | Every gate 1 and gate 2 reference reading. The parallax formula recomputed by hand. Sub-pixel shift recovery. Rendered depth, flat, blank and static scenes scored end to end. |
+| `sweep.test.ts` | 19 | Every gate 1 and gate 2 reference reading. The parallax formula recomputed by hand. Sub-pixel shift recovery. Rendered depth, flat, blank and static scenes scored end to end. The replay's two substitutes pass on their own, and the disclosure names both and states that a real claim is refused. |
 | `spatial.test.ts` | 7 | Resolution-10 cell area, exact cell match, all six neighbours refused, the ±100 m fix floor, meter validation. |
 | `plate.test.ts` | 6 | Confusion-set normalisation, misreads matching, other serials refused, label-first candidate ranking. |
 | `webhook.test.ts` | 8 | A signed `charge.success` credits and splits. A tampered body or wrong signature is refused. A repeated reference credits once. The body is verified before it is parsed. |
@@ -223,17 +223,26 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-This builds the production app, serves it on port 3418 and runs 5 browser tests (75 `expect` calls) twice. The `mobile-390` project uses a 390 by 844 viewport and the `desktop-1440` project uses 1440 by 900. Any `console.error` or unhandled page error fails the test. Chromium's fake camera plays a Y4M file that `tests/e2e/global-setup.ts` renders from the depth scene, so the real `getUserMedia` path runs. Geolocation is fixed at 6.4541, 3.3947 with ±24 m accuracy.
+This builds the production app, serves it on port 3418 and runs 6 browser tests in 2 files (100 `expect` calls) twice. The `mobile-390` project uses a 390 by 844 viewport and the `desktop-1440` project uses 1440 by 900. Any `console.error` or unhandled page error fails the test. Chromium's fake camera plays a Y4M file that `tests/e2e/global-setup.ts` renders, so the real `getUserMedia` path runs: the depth scene for `temi.spec.ts`, and a single frame that never moves for `evaluator-static.spec.ts`. Geolocation is fixed at 6.4541, 3.3947 with ±24 m accuracy.
 
 These assertions show that a flat photograph is refused:
 
-- In `sweep.test.ts`, "separates a real depth scene from a flat plane, blank frames and a static camera" expects the flat scene, with genuine handheld motion, to score exactly 455 and fail gate 2.
+- In `sweep.test.ts`, "separates a real depth scene from a flat plane, blank frames and a static camera" expects the flat scene, with the synthetic handheld trace, to score exactly 455 and fail gate 2.
 - In the browser test "sweep: evaluator mode refuses first, spoof refuses, valid replay settles", pressing **Attempt spoof** must put `ParallaxAttestationFailed(455, 850)` in the gate 2 row and leave the settle button disabled.
 
 These assertions show that a device with no gyroscope refuses itself:
 
 - In `sweep.test.ts`, "caps a device with no gyroscope at 800, below the threshold by construction" scores `spread: Number.MAX_SAFE_INTEGER, meanPan: 1000, rotation: 0` and expects at most 800 and a failed gate. The same file's scene test expects the depth scene to fail both gates when no sensors are present.
 - In the same browser test, headless Chromium reports no device motion, so the first real sweep must fail with `TremorAttestationFailed(n, 100)` and `ParallaxAttestationFailed(n, 850)` where n is at most 800. Before that attempt, the replay button must not exist.
+
+The browser test "evaluator path completes on a stationary laptop with a live camera" drives the judge's path with a fake camera showing one static frame. It asserts these steps in order:
+
+- Nothing is offered before the real sweep.
+- The real sweep fails with `TremorAttestationFailed(0, 100)` and a parallax score below 100.
+- The evaluator notice quotes both measured refusals.
+- After the replay, both gates reach a pass while the viewfinder plays the labelled footage.
+- The disclosure names the motion sensors and the camera frames and says a real claim is refused.
+- The refused attempt is still in the console, and the claim settles with the disclosure on the receipt.
 
 To run only these checks:
 
@@ -246,7 +255,7 @@ npx vitest run tests/unit/sweep.test.ts -t "flat plane"
 ```
 
 ```bash
-npx playwright test -g "sweep"
+npx playwright test -g "sweep|stationary laptop"
 ```
 
 ```bash
@@ -263,7 +272,7 @@ This prints one line, in `src/lib/rail/server/paystack.ts`.
 
 ## Known limits
 
-Sensor telemetry is not hardware-attested. The gates read whatever `devicemotion` events and camera frames the browser hands them, so the app cannot tell a replayed trace from a measured one. The labelled replay in the evaluator path passes gate 1 for exactly this reason.
+Sensor telemetry is not hardware-attested. The gates read whatever `devicemotion` events and camera frames the browser hands them, so the app cannot tell a replayed trace from a measured one. The labelled replay in the evaluator path passes gates 1 and 2 for exactly this reason.
 
 The payment rail is Paystack in test mode, and no naira moves. Test charges do not confirm on their own. The webhook credit store is in memory, one per server instance, so a credit can be missed when a deploy restarts or the poll reaches a different instance; the read-back from Paystack covers the second case.
 
