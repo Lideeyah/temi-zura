@@ -14,6 +14,7 @@ import { shortHash } from "@/lib/hashing";
 import { activeMerchant, useDemo } from "@/lib/demo/store";
 import { applyBps } from "@/lib/settlement";
 import { Badge, ButtonLink, Card, CardHeader, Money, Row } from "../ui";
+import { FundReserve } from "./fund-reserve";
 import { Ledger } from "./ledger";
 import { VaultSkeleton } from "./skeleton";
 import { WithdrawPanel } from "./withdraw-panel";
@@ -99,6 +100,8 @@ export function VaultDashboard() {
         </Card>
 
         <WithdrawPanel merchant={merchant} />
+
+        <FundReserve merchant={merchant} />
 
         <Card>
           <CardHeader label="Mutual buffer" title="The pool behind you" />

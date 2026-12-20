@@ -21,6 +21,7 @@ export interface RegisteredAsset extends Asset {
 export interface RailAccount {
   status: "pending" | "assigned";
   customerCode: string;
+  customerId?: number;
   accountNumber?: string;
   bankName?: string;
   accountName?: string;
