@@ -1,7 +1,7 @@
 import { ArrowRight, CalendarClock, FileX2, HandCoins, ShieldCheck, Smartphone, TimerOff, Wallet, Zap } from "lucide-react";
 import { Footer, TopBar } from "@/components/site/top-bar";
 import { SplitSimulator } from "@/components/split-simulator";
-import { Badge, ButtonLink, Card, ICON, MetricRow } from "@/components/ui/primitives";
+import { ButtonLink, Card, ICON, MetricRow } from "@/components/ui/primitives";
 import { seedState } from "@/lib/demo/seed";
 import { Reveal } from "@/components/motion/reveal";
 import { stagger } from "@/components/motion/stagger";
@@ -70,7 +70,7 @@ const steps = [
 ];
 
 const strip = [
-  { label: "Mutual pool · seeded demo", value: formatMoney(SEED_POOL_KOBO) },
+  { label: "Mutual pool", value: formatMoney(SEED_POOL_KOBO) },
   { label: "Tier 1 withdrawal", value: formatBps(TIER1_WITHDRAWAL_FEE_BPS) },
   { label: "Settlement fee · Tier 2 only", value: formatBps(PROTOCOL_SETTLEMENT_FEE_BPS) },
   { label: "One claim's pool draw", value: `≤ ${formatBpsShort(TIER2_DRAW_CAP_BPS)}` },
@@ -188,8 +188,7 @@ export default function Home() {
         <section className="border-t border-hairline">
           <div className="mx-auto grid max-w-[1180px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-14">
             <Reveal className="max-w-[46ch]">
-              <Badge tone="ochre">Paystack test mode · no real money</Badge>
-              <h2 className="mt-4 text-[26px] leading-[1.16] font-semibold tracking-[-0.03em] sm:text-[32px]">
+              <h2 className="text-[26px] leading-[1.16] font-semibold tracking-[-0.03em] sm:text-[32px]">
                 Try it as Mama Tunde or Chidi.
               </h2>
               <p className="mt-3 text-[14px] leading-relaxed text-slate-strong">

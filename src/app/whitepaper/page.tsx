@@ -148,12 +148,12 @@ pass       = score ≥ ${MIN_PARALLAX_SCORE}`}</Code>
 
           <Section index={6} title="The payments rail">
             <P>
-              Funding runs on Paystack&rsquo;s Charge API in test mode. Each deposit gets its own account number from Paystack,
+              Funding runs on Paystack&rsquo;s Charge API. Each deposit gets its own account number from Paystack,
               tied to that exact amount and valid for {DEPOSIT_WINDOW_MINUTES} minutes; it is not a standing account the merchant
               keeps. The confirmed transfer arrives as a signed charge.success webhook, verified by HMAC-SHA512 over the raw
               request bytes and credited once per Paystack reference, then split {formatBpsShort(TIER1_SPLIT_BPS)}/
               {formatBpsShort(tier2)}. If the webhook is slow, the vault reads the transaction back from Paystack. Withdrawals try a Paystack transfer and,
-              where transfers are not enabled, settle in-app and say so. Nothing on the seeded path waits for the rail.
+              where transfers are not enabled, settle in-app and say so. Nothing in the vault waits on the rail.
             </P>
           </Section>
 
