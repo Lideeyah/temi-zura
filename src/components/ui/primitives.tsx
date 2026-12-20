@@ -373,16 +373,25 @@ export function Segmented<T extends string>({
   onChange,
   label,
   testId,
+  stretch,
 }: {
   options: readonly { id: T; label: string; testId?: string }[];
   value: T | null;
   onChange: (id: T) => void;
   label: string;
   testId?: string;
+  /** Fill the row, options sharing it equally. */
+  stretch?: boolean;
 }) {
   const id = useId();
   return (
-    <div role="radiogroup" aria-label={label} id={id} data-testid={testId} className="inline-flex rounded-control border border-hairline-strong bg-card p-[2px]">
+    <div
+      role="radiogroup"
+      aria-label={label}
+      id={id}
+      data-testid={testId}
+      className={cx("rounded-control border border-hairline-strong bg-card p-[2px]", stretch ? "flex w-full" : "inline-flex")}
+    >
       {options.map((o) => {
         const selected = o.id === value;
         return (
@@ -394,7 +403,8 @@ export function Segmented<T extends string>({
             onClick={() => onChange(o.id)}
             data-testid={o.testId}
             className={cx(
-              "focus-ring min-h-9 rounded-chip px-3 text-[12.5px] transition-colors duration-150",
+              "focus-ring min-h-9 rounded-chip px-3 text-[12.5px] whitespace-nowrap transition-colors duration-150",
+              stretch && "flex-1",
               selected ? "bg-ink text-paper" : "text-slate-strong hover:bg-ink/[0.04]",
             )}
           >
