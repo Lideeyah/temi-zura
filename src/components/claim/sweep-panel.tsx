@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
-import { Loader2, Play, RotateCcw, ShieldAlert, Smartphone } from "lucide-react";
-import { MIN_JITTER_VARIANCE, MIN_PARALLAX_SCORE, SWEEP_DURATION_MS } from "@/lib/constants";
+import { Play, RotateCcw, ShieldAlert, Smartphone } from "lucide-react";
+import { JITTER_SCALE, MIN_JITTER_VARIANCE, MIN_PARALLAX_SCORE, PARALLAX_SCALE, SWEEP_DURATION_MS } from "@/lib/constants";
 import { recordedHandheldTrace } from "@/lib/footage";
 import { sha256Hex } from "@/lib/hashing";
 import { captureFrames, captureMotion, footageFrames, openCamera, requestMotionPermission } from "@/lib/sweep-capture";
@@ -16,7 +15,9 @@ import {
   type GreyFrame,
   type SweepVerdict,
 } from "@/lib/sweep";
-import { Badge, Button, cx } from "../ui";
+import { SensorOscilloscope } from "../instruments/sensor-oscilloscope";
+import { Viewfinder } from "../instruments/viewfinder";
+import { Badge, Button, cx, ICON, MetricRow, Notice, StatusDot } from "../ui/primitives";
 
 export type SweepMode = "measured" | "replayed" | "spoof";
 
@@ -32,34 +33,38 @@ export interface SweepAttempt {
 
 export type GateState = "pending" | "running" | "pass" | "fail";
 
+/** Each gate states its floor before it runs: a merchant who is refused has read the bar first. */
 export function GateRow({
   index,
   title,
+  floor,
   state,
   detail,
   testId,
+  children,
 }: {
   index: number;
   title: string;
+  floor: React.ReactNode;
   state: GateState;
   detail: React.ReactNode;
   testId: string;
+  children?: React.ReactNode;
 }) {
-  const tone = { pending: "text-muted", running: "text-steel", pass: "text-moss", fail: "text-rust" }[state];
-  const dot = { pending: "bg-hairline", running: "bg-steel animate-pulse", pass: "bg-moss", fail: "bg-rust" }[state];
+  const tone = ({ pending: "neutral", running: "steel", pass: "moss", fail: "rust" } as const)[state];
+  const text = { pending: "text-slate-strong", running: "text-steel", pass: "text-moss", fail: "text-rust" }[state];
   const label = { pending: "Waiting", running: "Measuring", pass: "Passed", fail: "Refused" }[state];
   return (
-    <div className="flex items-start gap-3 py-3" data-testid={testId} data-state={state}>
-      <span className={cx("mt-1.5 size-2.5 shrink-0 rounded-full", dot)} aria-hidden />
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <p className="text-sm font-medium">
-            Gate {index} · {title}
-          </p>
-          <span className={cx("text-xs font-medium", tone)}>{label}</span>
-        </div>
-        <div className={cx("num mt-1 text-xs leading-5 break-all", tone)}>{detail}</div>
+    <div className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3" data-testid={testId} data-state={state}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="flex items-center gap-2 text-[12.5px] font-medium">
+          <StatusDot tone={tone} /> Gate {index} · {title}
+        </p>
+        <Badge tone={tone}>{label}</Badge>
       </div>
+      <p className="tabular mt-1.5 text-[11px] text-slate-soft">Floor · {floor}</p>
+      <div className={cx("tabular mt-1 text-[11.5px] leading-snug break-all", text)}>{detail}</div>
+      {children}
     </div>
   );
 }
@@ -82,13 +87,17 @@ function describe(attempt: SweepAttempt): string {
 
 export function SweepPanel({
   onAttempt,
+  onBusyChange,
   identityState,
   identityDetail,
 }: {
   onAttempt: (attempt: SweepAttempt) => void;
+  onBusyChange?: (busy: boolean) => void;
   identityState: GateState;
   identityDetail: React.ReactNode;
 }) {
+  const trace = useRef<number[]>([]);
+  const [traceVersion, setTraceVersion] = useState(0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const [running, setRunning] = useState<SweepMode | null>(null);
@@ -131,7 +140,9 @@ export function SweepPanel({
     // Motion permission must be requested inside the tap on iOS.
     const motionAllowed = mode === "measured" ? requestMotionPermission() : Promise.resolve(false);
     setRunning(mode);
+    onBusyChange?.(true);
     setProgress(0);
+    trace.current = [];
     const started = performance.now();
     const ticker = window.setInterval(() => setProgress(Math.min(1, (performance.now() - started) / SWEEP_DURATION_MS)), 80);
 
@@ -141,10 +152,20 @@ export function SweepPanel({
       let camera: "live" | "footage";
       const motionPromise =
         mode === "measured"
-          ? captureMotion()
+          ? captureMotion(SWEEP_DURATION_MS, (m) => trace.current.push(m))
           : new Promise<{ accel: number[]; rotationSamples: { rate: number; dtMs: number }[]; events: number }>((resolve) => {
-              const trace = recordedHandheldTrace();
-              window.setTimeout(() => resolve({ accel: trace.accel, rotationSamples: trace.rotationRates, events: 0 }), SWEEP_DURATION_MS);
+              // Replayed telemetry plays back at its recorded rate, so the trace is drawn as it would have been measured.
+              const recorded = recordedHandheldTrace();
+              let i = 0;
+              const step = SWEEP_DURATION_MS / recorded.accel.length;
+              const player = window.setInterval(() => {
+                if (i < recorded.accel.length) trace.current.push(recorded.accel[i++]);
+              }, step);
+              window.setTimeout(() => {
+                window.clearInterval(player);
+                trace.current = recorded.accel.slice();
+                resolve({ accel: recorded.accel, rotationSamples: recorded.rotationRates, events: 0 });
+              }, SWEEP_DURATION_MS);
             });
 
       if (mode === "spoof") {
@@ -190,152 +211,145 @@ export function SweepPanel({
       window.clearInterval(ticker);
       setProgress(1);
       setRunning(null);
+      setTraceVersion((v) => v + 1);
+      onBusyChange?.(false);
     }
   }
 
   const tremorState: GateState = running ? "running" : latest ? (latest.verdict.tremor.pass ? "pass" : "fail") : "pending";
   const parallaxState: GateState = running ? "running" : latest ? (latest.verdict.parallax.pass ? "pass" : "fail") : "pending";
 
+  const lastMode = running ?? latest?.mode;
+  const traceLabel = lastMode === "replayed" ? "Accelerometer · replayed" : lastMode === "spoof" ? "Accelerometer · spoof hand" : "Accelerometer · this device";
+
   return (
-    <div className="space-y-5">
-      <div className="grid gap-5 lg:grid-cols-[1fr_1.1fr]">
+    <div className="space-y-4">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-3">
-          <div className="relative overflow-hidden rounded-control border border-hairline bg-ink" style={{ aspectRatio: "4 / 3" }}>
+          <Viewfinder
+            live={Boolean(running)}
+            caption="On this device · nothing uploads"
+            overlay={
+              <>
+                {cameraState !== "live" ? (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-[12px] leading-snug text-paper/80">
+                    <Smartphone {...ICON} aria-hidden />
+                    {cameraState === "none"
+                      ? "No camera available. The sweep uses bundled footage and says so."
+                      : "Hold the phone at the machine and sweep slowly left to right for three seconds."}
+                  </div>
+                ) : null}
+                {running ? (
+                  <div className="absolute inset-x-0 bottom-0 h-[3px] bg-paper/20">
+                    <div className="h-full bg-steel" style={{ width: `${progress * 100}%` }} />
+                  </div>
+                ) : null}
+              </>
+            }
+          >
             <video ref={videoRef} className="absolute inset-0 size-full object-cover" playsInline muted aria-label="Camera view for the sweep" />
-            {cameraState !== "live" ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-sm text-surface/80">
-                <Smartphone className="size-5" aria-hidden />
-                {cameraState === "none"
-                  ? "No camera available. The sweep will use bundled footage and say so."
-                  : "Hold the phone at the machine and sweep slowly left to right for three seconds."}
-              </div>
-            ) : null}
-            {running ? (
-              <div className="absolute inset-x-0 bottom-0 h-1 bg-surface/20">
-                <div className="h-full bg-steel" style={{ width: `${progress * 100}%` }} />
-              </div>
-            ) : null}
-            <span className="absolute top-2 left-2 rounded bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-muted">
-              On this device · nothing uploads
-            </span>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <Button onClick={() => void run("measured")} disabled={Boolean(running)} data-testid="sweep-run">
-              {running === "measured" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Play className="size-4" aria-hidden />}
-              {measured ? "Run the sweep again" : "Run the sweep"}
-            </Button>
-            <Button variant="danger" onClick={() => void run("spoof")} disabled={Boolean(running)} data-testid="sweep-spoof">
-              {running === "spoof" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ShieldAlert className="size-4" aria-hidden />}
-              Attempt spoof
-            </Button>
-          </div>
-          <p className="text-xs leading-5 text-muted">
-            Attempt spoof points the sweep at a photograph of the machine: one flat plane, held in a genuine hand.
-          </p>
+          </Viewfinder>
+          <SensorOscilloscope samples={trace} live={Boolean(running)} version={traceVersion} label={traceLabel} />
         </div>
 
-        <div>
-          <div className="divide-y divide-hairline rounded-control border border-hairline bg-surface px-4">
-            <GateRow
-              index={1}
-              title="Handheld tremor"
-              state={tremorState}
-              testId="gate-tremor"
-              detail={
-                running
-                  ? "Listening to the accelerometer…"
-                  : latest
-                    ? latest.verdict.tremor.pass
-                      ? `σ×10⁴ = ${latest.verdict.jitter} ≥ ${MIN_JITTER_VARIANCE}`
-                      : (latest.verdict.tremor as { error: string }).error
-                    : `σ ≥ 0.01, σ×10⁴ ≥ ${MIN_JITTER_VARIANCE}. A device nobody is holding is refused.`
-              }
-            />
-            <GateRow
-              index={2}
-              title="Motion parallax"
-              state={parallaxState}
-              testId="gate-parallax"
-              detail={
-                running
-                  ? "Correlating quadrant column profiles…"
-                  : latest
-                    ? latest.verdict.parallax.pass
-                      ? `score ${latest.verdict.components.score} ≥ ${MIN_PARALLAX_SCORE}`
-                      : (latest.verdict.parallax as { error: string }).error
-                    : `Near objects must sweep faster than far ones. Score ≥ ${MIN_PARALLAX_SCORE}/1000.`
-              }
-            />
-            <GateRow index={3} title="Identity" state={identityState} testId="gate-identity" detail={identityDetail} />
-          </div>
-
-          {latest ? (
-            <dl className="num mt-3 grid grid-cols-3 gap-2 text-[11px] text-muted">
-              <div className="rounded-control border border-hairline p-2">
-                <dt>structural</dt>
-                <dd className="text-sm text-ink">{latest.verdict.components.structural.toFixed(3)}</dd>
+        <div className="space-y-2">
+          <GateRow
+            index={1}
+            title="Tremor"
+            floor={`σ ≥ ${(MIN_JITTER_VARIANCE / JITTER_SCALE).toFixed(4)} · σ×10⁴ ≥ ${MIN_JITTER_VARIANCE}`}
+            state={tremorState}
+            testId="gate-tremor"
+            detail={
+              running
+                ? "Listening to the accelerometer"
+                : latest
+                  ? latest.verdict.tremor.pass
+                    ? `σ×10⁴ = ${latest.verdict.jitter} ≥ ${MIN_JITTER_VARIANCE}`
+                    : (latest.verdict.tremor as { error: string }).error
+                  : "A device nobody is holding is refused."
+            }
+          />
+          <GateRow
+            index={2}
+            title="Parallax"
+            floor={`score ≥ ${MIN_PARALLAX_SCORE}/${PARALLAX_SCALE}`}
+            state={parallaxState}
+            testId="gate-parallax"
+            detail={
+              running
+                ? "Correlating quadrant column profiles"
+                : latest
+                  ? latest.verdict.parallax.pass
+                    ? `score ${latest.verdict.components.score} ≥ ${MIN_PARALLAX_SCORE}`
+                    : (latest.verdict.parallax as { error: string }).error
+                  : "Near things must sweep faster than far ones. A photo has no depth."
+            }
+          >
+            {latest && !running ? (
+              <div className="mt-2 border-t border-hairline pt-1">
+                <MetricRow label="structural · depth spread" value={latest.verdict.components.structural.toFixed(3)} />
+                <MetricRow label="motion · camera pan" value={latest.verdict.components.motion.toFixed(3)} />
+                <MetricRow label="gyro · rotation" value={latest.verdict.components.gyro.toFixed(3)} />
               </div>
-              <div className="rounded-control border border-hairline p-2">
-                <dt>motion</dt>
-                <dd className="text-sm text-ink">{latest.verdict.components.motion.toFixed(3)}</dd>
-              </div>
-              <div className="rounded-control border border-hairline p-2">
-                <dt>gyro</dt>
-                <dd className="text-sm text-ink">{latest.verdict.components.gyro.toFixed(3)}</dd>
-              </div>
-            </dl>
-          ) : null}
+            ) : null}
+          </GateRow>
+          <GateRow index={3} title="Identity" floor="exact match to the registered asset" state={identityState} testId="gate-identity" detail={identityDetail} />
         </div>
       </div>
 
-      <AnimatePresence initial={false}>
-        {replayOffered ? (
-          <motion.div
-            key="evaluator"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.2 }}
-            className="rounded-control border border-steel/30 bg-steel/[0.06] p-4"
-            data-testid="evaluator-banner"
-          >
-            <p className="flex items-center gap-2 text-sm font-medium text-steel">
+      <div>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void run("measured")} loading={running === "measured"} disabled={Boolean(running)} data-testid="sweep-run">
+            {running === "measured" ? null : <Play {...ICON} aria-hidden />}
+            {running === "measured" ? "Sweeping" : measured ? "Run the sweep again" : "Run the sweep"}
+          </Button>
+          <Button variant="alert" onClick={() => void run("spoof")} loading={running === "spoof"} disabled={Boolean(running)} data-testid="sweep-spoof">
+            {running === "spoof" ? null : <ShieldAlert {...ICON} aria-hidden />}
+            Attempt spoof
+          </Button>
+        </div>
+        <p className="mt-1.5 text-[11px] leading-snug text-slate-strong">
+          Attempt spoof points the sweep at a photograph of the machine: one flat plane, held in a genuine hand.
+        </p>
+      </div>
+
+      {replayOffered ? (
+        <Notice
+          tone="steel"
+          data-testid="evaluator-banner"
+          title={
+            <span className="flex flex-wrap items-center gap-2">
               <Badge tone="steel">Evaluator mode</Badge> This device reported no accelerometer and no gyroscope.
-            </p>
-            <p className="mt-2 text-sm leading-6 text-ink">
-              The real sweep above was refused, and that refusal is the gate working. Without a gyroscope the parallax score
-              cannot pass 800 against a threshold of {MIN_PARALLAX_SCORE}, so a laptop is refused by construction. To see the
-              approval path, replay a recorded handheld motion trace. The camera stays live; only the accelerometer and
-              gyroscope this hardware does not have are substituted.
-            </p>
-            <Button className="mt-3" variant="secondary" onClick={() => void run("replayed")} disabled={Boolean(running)} data-testid="sweep-replay">
-              {running === "replayed" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <RotateCcw className="size-4" aria-hidden />}
-              Replay sensor telemetry, labelled
-            </Button>
-          </motion.div>
-        ) : null}
-      </AnimatePresence>
+            </span>
+          }
+        >
+          <p>
+            The real sweep above was refused, and that refusal is the gate working. Without a gyroscope the parallax score
+            cannot pass 800 against a floor of {MIN_PARALLAX_SCORE}, so a laptop is refused by construction. To see the approval
+            path, replay a recorded handheld motion trace. The camera stays live; only the accelerometer and gyroscope this
+            hardware does not have are substituted.
+          </p>
+          <Button className="mt-3" variant="outline" onClick={() => void run("replayed")} loading={running === "replayed"} disabled={Boolean(running)} data-testid="sweep-replay">
+            {running === "replayed" ? null : <RotateCcw {...ICON} aria-hidden />}
+            Replay sensor telemetry, labelled
+          </Button>
+        </Notice>
+      ) : null}
 
       {attempts.some((a) => a.mode === "replayed") ? (
-        <p className="rounded-control border border-ochre/40 bg-ochre/[0.08] p-3 text-sm font-medium text-ochre" role="status" data-testid="replay-disclosure">
-          {REPLAY_DISCLOSURE}
-        </p>
+        <Notice tone="ochre" title={<span data-testid="replay-disclosure">{REPLAY_DISCLOSURE}</span>} role="status" />
       ) : null}
-      {usedFootage ? (
-        <p className="rounded-control border border-ochre/40 bg-ochre/[0.08] p-3 text-sm text-ochre" role="status">
-          {FOOTAGE_DISCLOSURE}
-        </p>
-      ) : null}
+      {usedFootage ? <Notice tone="ochre" title={FOOTAGE_DISCLOSURE} role="status" /> : null}
 
       {attempts.length ? (
-        <div className="rounded-control border border-hairline bg-ink p-3" aria-label="Sweep console">
-          <p className="label text-surface/60">Console</p>
-          <ol className="num mt-2 space-y-1.5 text-[11.5px] leading-5" data-testid="sweep-console">
+        <div className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3" aria-label="Sweep console">
+          <p className="eyebrow">Console · every attempt</p>
+          <ol className="tabular mt-1.5 space-y-1.5 text-[11px] leading-snug" data-testid="sweep-console">
             {attempts.map((a) => (
-              <li key={a.id} className={a.verdict.pass ? "text-console-pass" : "text-console-fail"}>
-                <span className="text-surface/50">#{a.id} </span>
+              <li key={a.id} className={a.verdict.pass ? "text-moss" : "text-rust"}>
+                <span className="text-slate-soft">#{a.id} </span>
                 {describe(a)}
-                {a.mode === "replayed" ? <span className="block text-console-note">{REPLAY_DISCLOSURE}</span> : null}
+                {a.mode === "replayed" ? <span className="block text-ochre">{REPLAY_DISCLOSURE}</span> : null}
               </li>
             ))}
           </ol>
