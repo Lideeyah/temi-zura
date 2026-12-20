@@ -1,14 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Crosshair, Loader2 } from "lucide-react";
+import { Crosshair } from "lucide-react";
 import { FOREIGN_PLATE, SAMPLE_PLATES, type RegisteredAsset } from "@/lib/demo/seed";
 import { shortHash } from "@/lib/hashing";
 import { normaliseSerial, serialAssetId, type SerialCandidate } from "@/lib/plate";
 import { cellForFix, checkFix, spatialLock } from "@/lib/spatial";
 import { PlateReader } from "../register/plate-reader";
 import { FixReadout, useBestFix } from "../register/property-track";
-import { Button } from "../ui";
+import { Button, ICON, Notice } from "../ui/primitives";
 
 export type IdentityResult = { pass: true; detail: string } | { pass: false; error: string } | null;
 
@@ -41,7 +41,7 @@ function MachineryIdentity({ asset, onResult }: { asset: RegisteredAsset; onResu
 
   return (
     <div className="space-y-2">
-      <p className="text-sm text-muted">Re-read the serial plate. It must hash to the registered asset exactly.</p>
+      <p className="text-[12.5px] leading-snug text-slate-strong">Re-read the serial plate. It must hash to the registered asset exactly.</p>
       <PlateReader samples={samples} selected={candidate} onSelect={setCandidate} testIdPrefix="identity" />
     </div>
   );
@@ -66,27 +66,23 @@ function PropertyIdentity({ asset, onResult }: { asset: RegisteredAsset; onResul
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted">
-        Stand in the shop. The fix must resolve to registered cell <span className="num text-ink">{asset.h3Index}</span> exactly; a
+      <p className="text-[12.5px] leading-snug text-slate-strong">
+        Stand in the shop. The fix must resolve to registered cell <span className="tabular text-ink">{asset.h3Index}</span> exactly; a
         neighbouring cell fails.
       </p>
       <div className="flex flex-wrap gap-2">
-        <Button onClick={start} disabled={watching} data-testid="identity-locate">
-          {watching ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Crosshair className="size-4" aria-hidden />}
-          {watching ? "Watching position…" : "Check location"}
+        <Button onClick={start} loading={watching} data-testid="identity-locate">
+          {watching ? null : <Crosshair {...ICON} aria-hidden />}
+          {watching ? "Watching position" : "Check location"}
         </Button>
         {watching ? (
-          <Button variant="secondary" onClick={stop}>
+          <Button variant="outline" onClick={stop}>
             Use best so far
           </Button>
         ) : null}
       </div>
-      {error ? (
-        <p className="num text-sm text-rust" role="alert">
-          {error}
-        </p>
-      ) : null}
-      <FixReadout fix={best} readings={readings} watching={watching} />
+      {error ? <Notice tone="rust" title={error} role="alert" /> : null}
+      <FixReadout fix={best} readings={readings} watching={watching} registeredCell={asset.h3Index} />
     </div>
   );
 }

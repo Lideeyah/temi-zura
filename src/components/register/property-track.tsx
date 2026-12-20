@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Crosshair, Loader2 } from "lucide-react";
 import { H3_RESOLUTION, MAX_FIX_ACCURACY_M } from "@/lib/constants";
 import type { DemoState, Merchant } from "@/lib/demo/seed";
 import { actions } from "@/lib/demo/store";
-import { parseMoneyInput } from "@/lib/format";
-import { bestFix, cellAreaM2, cellForFix, checkFix, shopAssetId, validateMeterNumber, type Fix } from "@/lib/spatial";
-import { Badge, Button, Money } from "../ui";
+import { formatMoney, parseMoneyInput } from "@/lib/format";
+import { bestFix, cellAreaM2, cellForFix, checkFix, metresToCellCentre, shopAssetId, validateMeterNumber, type Fix } from "@/lib/spatial";
+import { Badge, Button, cx, Field, ICON, Notice, TextInput } from "../ui/primitives";
 
 /** Stop watching once a fix is this good, or after this long. */
 const GOOD_ENOUGH_M = 15;
@@ -64,42 +64,74 @@ export function useBestFix() {
   return { best, readings, watching, error, start, stop };
 }
 
-export function FixReadout({ fix, readings, watching }: { fix: Fix | null; readings: number; watching: boolean }) {
+/**
+ * GPS accuracy and H3 containment as a measurement, in the notice idiom: moss
+ * when the fix is usable (and, given a registered cell, inside it), ochre when
+ * the fix is too weak or outside. Reported in metres, never a percentage.
+ */
+export function FixReadout({
+  fix,
+  readings,
+  watching,
+  registeredCell,
+}: {
+  fix: Fix | null;
+  readings: number;
+  watching: boolean;
+  registeredCell?: string;
+}) {
   if (!fix) {
     return watching ? (
-      <p className="flex items-center gap-2 text-sm text-steel" role="status">
-        <Loader2 className="size-4 animate-spin" aria-hidden /> Waiting for the first reading…
-      </p>
+      <Notice tone="steel" icon={<Loader2 {...ICON} className="animate-spin" aria-hidden />} title="Waiting for the first reading." role="status" />
     ) : null;
   }
   const check = checkFix(fix);
   const cell = cellForFix(fix);
+  const inside = registeredCell ? cell === registeredCell : true;
+  const good = check.ok && inside;
+  const tone = good ? "moss" : "ochre";
+  const title = !check.ok
+    ? `Fix ±${Math.round(fix.accuracy)} m is too weak · needs ±${MAX_FIX_ACCURACY_M} m. Step into the open.`
+    : registeredCell && !inside
+      ? `${Math.round(metresToCellCentre(fix, registeredCell))} m from the centre of your registered cell`
+      : registeredCell
+        ? "Inside your registered cell"
+        : `Fix ±${Math.round(fix.accuracy)} m · usable`;
   return (
-    <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 rounded-control border border-hairline bg-paper p-3 text-xs" data-testid="fix-readout">
-      <dt className="text-muted">Best fix</dt>
-      <dd className={`num ${check.ok ? "text-moss" : "text-rust"}`}>
-        ±{Math.round(fix.accuracy)} m · {readings} {readings === 1 ? "reading" : "readings"}
-        {watching ? " · still watching" : ""}
-      </dd>
-      <dt className="text-muted">Coordinates</dt>
-      <dd className="num">
-        {fix.lat.toFixed(6)}, {fix.lng.toFixed(6)}
-      </dd>
-      <dt className="text-muted">H3 cell · res {H3_RESOLUTION}</dt>
-      <dd className="num">{cell}</dd>
-      <dt className="text-muted">Cell area</dt>
-      <dd>
-        <span className="num">{Math.round(cellAreaM2(cell)).toLocaleString("en-US")} m²</span>, roughly 138 to 150 m across. This
-        is a cell, not a tolerance radius: standing in a neighbouring cell fails.
-      </dd>
-    </dl>
+    <div
+      className={cx("rounded-r-control border-l-2 px-3.5 py-3", good ? "border-l-moss bg-moss/6" : "border-l-ochre bg-ochre/6")}
+      data-testid="fix-readout"
+    >
+      <p className={cx("tabular text-[12px] font-medium", good ? "text-moss" : "text-ochre")}>{title}</p>
+      <div className="mt-2 grid grid-cols-2 gap-x-4 gap-y-2 sm:grid-cols-4">
+        <Readout label="Accuracy" value={`±${Math.round(fix.accuracy)} m`} ok={check.ok} tone={tone} />
+        <Readout label="Readings" value={`${readings}${watching ? " · watching" : ""}`} />
+        <Readout label={`H3 cell · res ${H3_RESOLUTION}`} value={cell} ok={registeredCell ? inside : undefined} tone={tone} />
+        <Readout label="Cell area" value={`${Math.round(cellAreaM2(cell)).toLocaleString("en-US")} m²`} />
+      </div>
+      <p className="mt-2 text-[11px] leading-snug text-slate-strong">
+        <span className="tabular">
+          {fix.lat.toFixed(6)}, {fix.lng.toFixed(6)}
+        </span>
+        . A res-{H3_RESOLUTION} cell is roughly 138 to 150 m across. It is a cell, not a tolerance radius: standing in a
+        neighbouring cell fails.
+      </p>
+    </div>
+  );
+}
+
+function Readout({ label, value, ok, tone }: { label: string; value: string; ok?: boolean; tone?: "moss" | "ochre" }) {
+  return (
+    <div className="min-w-0">
+      <p className="eyebrow">{label}</p>
+      <p className={cx("tabular mt-0.5 truncate text-[11.5px]", ok === undefined ? "text-ink" : ok ? "text-moss" : tone === "moss" ? "text-moss" : "text-ochre")}>
+        {value}
+      </p>
+    </div>
   );
 }
 
 export function PropertyTrack({ demo, merchant }: { demo: DemoState; merchant: Merchant }) {
-  const meterId = useId();
-  const valueId = useId();
-  const labelId = useId();
   const [label, setLabel] = useState(`Shop, ${merchant.market}`);
   const [meter, setMeter] = useState("");
   const [valueText, setValueText] = useState("2,000,000");
@@ -152,56 +184,47 @@ export function PropertyTrack({ demo, merchant }: { demo: DemoState; merchant: M
   }
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
+    <div className="space-y-6">
       <div className="space-y-4">
-        <p className="text-sm leading-6 text-muted">
-          A shop is bound to the ground and to its prepaid meter together: assetId = keccak256(h3Index ‖ meterNumber). The
-          cell alone or the meter alone cannot re-register it.
+        <p className="text-[13px] leading-relaxed text-slate-strong">
+          A shop is bound to the ground and to its prepaid meter together:{" "}
+          <span className="tabular text-ink">assetId = keccak256(h3Index ‖ meterNumber)</span>. The cell alone or the meter
+          alone cannot re-register it.
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={start} disabled={watching} data-testid="locate-shop">
-            {watching ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Crosshair className="size-4" aria-hidden />}
-            {watching ? "Watching position…" : best ? "Locate again" : "Locate the shop"}
+          <Button onClick={start} loading={watching} data-testid="locate-shop">
+            {watching ? null : <Crosshair {...ICON} aria-hidden />}
+            {watching ? "Watching position" : best ? "Locate again" : "Locate the shop"}
           </Button>
           {watching ? (
-            <Button variant="secondary" onClick={stop}>
+            <Button variant="outline" onClick={stop}>
               Use best so far
             </Button>
           ) : null}
-          <Badge tone="ochre">Fix must be ±{MAX_FIX_ACCURACY_M} m or better</Badge>
+          <Badge tone="ochre">Fix ±{MAX_FIX_ACCURACY_M} m or better</Badge>
         </div>
-        {geoError ? (
-          <p className="num text-sm text-rust" role="alert">
-            {geoError}
-          </p>
-        ) : null}
+        {geoError ? <Notice tone="rust" title={geoError} role="alert" /> : null}
         <FixReadout fix={best} readings={readings} watching={watching} />
         {best && !checkFix(best).ok ? (
-          <p className="num text-sm text-rust" role="alert" data-testid="fix-refused">
-            {(checkFix(best) as { error: string }).error}
-          </p>
+          <Notice tone="rust" title={<span data-testid="fix-refused">{(checkFix(best) as { error: string }).error}</span>} role="alert" />
         ) : null}
       </div>
 
-      <div className="space-y-4">
-        <div>
-          <label htmlFor={labelId} className="text-sm font-medium">
-            Shop
-          </label>
-          <input
-            id={labelId}
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-            autoComplete="off"
-            className="mt-2 h-11 w-full rounded-control border border-hairline bg-paper px-3 text-sm"
-          />
+      <div className="space-y-4 border-t border-hairline pt-5">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Shop">
+            <TextInput value={label} onChange={(e) => setLabel(e.target.value)} autoComplete="off" className="font-sans" />
+          </Field>
+          <Field label="Value" suffix={value ? formatMoney(value) : "naira"}>
+            <TextInput inputMode="decimal" autoComplete="off" value={valueText} onChange={(e) => setValueText(e.target.value)} />
+          </Field>
         </div>
-        <div>
-          <label htmlFor={meterId} className="text-sm font-medium">
-            Prepaid meter number
-          </label>
-          <input
-            id={meterId}
+        <Field
+          label="Prepaid meter number"
+          suffix="11 or 13 digits"
+          error={meter.length > 0 && !meterCheck.ok ? meterCheck.error : null}
+        >
+          <TextInput
             inputMode="numeric"
             autoComplete="off"
             value={meter}
@@ -209,43 +232,28 @@ export function PropertyTrack({ demo, merchant }: { demo: DemoState; merchant: M
             placeholder="0451 2345 678"
             aria-invalid={meter.length > 0 && !meterCheck.ok}
             data-testid="meter-number"
-            className="num mt-2 h-11 w-full rounded-control border border-hairline bg-paper px-3 text-sm"
           />
-          {meter.length > 0 && !meterCheck.ok ? <p className="num mt-1.5 text-xs text-rust">{meterCheck.error}</p> : null}
-        </div>
-        <div>
-          <label htmlFor={valueId} className="text-sm font-medium">
-            Value
-          </label>
-          <div className="mt-2 flex items-center rounded-control border border-hairline bg-paper focus-within:border-ink">
-            <span className="num pl-3 text-muted" aria-hidden>
-              ₦
-            </span>
-            <input
-              id={valueId}
-              inputMode="decimal"
-              autoComplete="off"
-              value={valueText}
-              onChange={(e) => setValueText(e.target.value)}
-              className="num h-11 w-full bg-transparent px-2 outline-none"
-            />
-          </div>
-        </div>
-        {error ? (
-          <p className="num text-sm text-rust" role="alert" data-testid="property-error">
-            {error}
-          </p>
-        ) : null}
-        <Button className="w-full" disabled={!best || !meterCheck.ok} onClick={register} data-testid="property-register">
+        </Field>
+        {error ? <Notice tone="rust" title={<span data-testid="property-error">{error}</span>} role="alert" /> : null}
+        <Button
+          block
+          disabled={!best || !meterCheck.ok}
+          disabledReason={!best ? "Locate the shop first." : "Enter the prepaid meter number."}
+          onClick={register}
+          data-testid="property-register"
+        >
           Register to {merchant.name}
         </Button>
         {registered ? (
-          <p className="flex items-start gap-2 text-sm text-moss" role="status" data-testid="property-registered">
-            <CheckCircle2 className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>
-              Shop registered{value ? <> at <Money kobo={value} /></> : null}. <span className="num break-all">{registered}</span>
-            </span>
-          </p>
+          <Notice
+            tone="moss"
+            icon={<CheckCircle2 {...ICON} aria-hidden />}
+            title={`Shop registered${value ? ` at ${formatMoney(value)}` : ""}.`}
+            role="status"
+            data-testid="property-registered"
+          >
+            <span className="tabular break-all">{registered}</span>
+          </Notice>
         ) : null}
       </div>
     </div>

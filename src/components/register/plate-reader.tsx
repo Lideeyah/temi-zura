@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Camera, ImageIcon, Loader2, ScanLine } from "lucide-react";
+import { ScanLine } from "lucide-react";
 import { shortHash } from "@/lib/hashing";
 import { loadPlateImage, onOcrProgress, preprocess, recognise } from "@/lib/ocr-client";
 import { CONFUSION_SETS, equivalentReadings, extractCandidates, serialAssetId, type SerialCandidate } from "@/lib/plate";
-import { Button, cx } from "../ui";
+import { Viewfinder, type Rect } from "../instruments/viewfinder";
+import { Button, cx, Field, ICON, MetricRow, Notice, Segmented, Select } from "../ui/primitives";
 
 export interface PlateSample {
   src: string;
@@ -18,8 +19,8 @@ type Status =
   | { kind: "read"; text: string }
   | { kind: "error"; message: string };
 
-/** The reticle: the band of the frame the reader looks at. */
-const RETICLE = { x: 0.08, y: 0.3, w: 0.84, h: 0.4 };
+/** The ochre box. On camera it is exactly the region cropped for the reader. */
+const PLATE_BOX: Rect = { x: 0.08, y: 0.27, w: 0.84, h: 0.46 };
 
 export function PlateReader({
   samples,
@@ -87,7 +88,7 @@ export function PlateReader({
         if (!video || !video.videoWidth) throw new Error("The camera has not produced a frame yet.");
         const w = video.videoWidth;
         const h = video.videoHeight;
-        canvas = preprocess(video, w, h, { x: w * RETICLE.x, y: h * RETICLE.y, w: w * RETICLE.w, h: h * RETICLE.h });
+        canvas = preprocess(video, w, h, { x: w * PLATE_BOX.x, y: h * PLATE_BOX.y, w: w * PLATE_BOX.w, h: h * PLATE_BOX.h });
       } else {
         canvas = await loadPlateImage(sampleSrc);
       }
@@ -103,98 +104,93 @@ export function PlateReader({
     }
   }
 
+  const reading = status.kind === "reading";
+
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Plate source">
-        {(
-          [
-            ["sample", "Sample plate", ImageIcon],
-            ["camera", "Camera", Camera],
-          ] as const
-        ).map(([key, label, Icon]) => (
-          <button
-            key={key}
-            type="button"
-            role="radio"
-            aria-checked={source === key}
-            onClick={() => setSource(key)}
-            className={cx(
-              "inline-flex min-h-10 items-center gap-2 rounded-full border px-3.5 text-sm",
-              source === key ? "border-ink bg-ink text-surface" : "border-hairline bg-surface text-ink hover:border-ink/40",
-            )}
-          >
-            <Icon className="size-4" aria-hidden /> {label}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-end gap-3">
+        <div>
+          <p className="eyebrow">Plate source</p>
+          <div className="mt-1.5">
+            <Segmented
+              label="Plate source"
+              value={source}
+              onChange={setSource}
+              options={[
+                { id: "sample", label: "Sample plate" },
+                { id: "camera", label: "Camera" },
+              ]}
+            />
+          </div>
+        </div>
         {source === "sample" && samples.length > 1 ? (
-          <select
-            aria-label="Sample plate"
-            value={sampleSrc}
-            onChange={(e) => setSampleSrc(e.target.value)}
-            className="h-10 rounded-full border border-hairline bg-surface px-3 text-sm"
-          >
-            {samples.map((s) => (
-              <option key={s.src} value={s.src}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          <Field label="Which plate" className="min-w-0 flex-1">
+            <Select aria-label="Sample plate" value={sampleSrc} onChange={(e) => setSampleSrc(e.target.value)}>
+              {samples.map((s) => (
+                <option key={s.src} value={s.src}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
         ) : null}
       </div>
 
-      <div className="relative overflow-hidden rounded-control border border-hairline bg-ink/[0.03]" style={{ aspectRatio: "15 / 8" }}>
+      <Viewfinder
+        live={source === "camera" && !cameraError}
+        plateBox={PLATE_BOX}
+        caption={source === "camera" ? "Camera · on this device" : "Bundled sample image"}
+        overlay={
+          reading ? (
+            <div className="absolute inset-x-0 bottom-0 h-[3px] bg-paper/20">
+              <div className="h-full bg-ochre" style={{ width: `${Math.round(status.progress * 100)}%` }} />
+            </div>
+          ) : null
+        }
+      >
         {source === "sample" ? (
+          // The sample sits exactly in the ochre box, which is what the reader is given.
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={sampleSrc} alt="Serial plate" className="absolute inset-0 size-full object-contain" />
+          <img
+            src={sampleSrc}
+            alt="Serial plate"
+            className="absolute object-contain"
+            style={{
+              left: `${PLATE_BOX.x * 100}%`,
+              top: `${PLATE_BOX.y * 100}%`,
+              width: `${PLATE_BOX.w * 100}%`,
+              height: `${PLATE_BOX.h * 100}%`,
+            }}
+          />
         ) : (
           <video ref={videoRef} className="absolute inset-0 size-full object-cover" playsInline muted aria-label="Camera view" />
         )}
-        <div
-          className="pointer-events-none absolute rounded-md border-2 border-ochre"
-          style={{
-            left: `${RETICLE.x * 100}%`,
-            top: `${RETICLE.y * 100}%`,
-            width: `${RETICLE.w * 100}%`,
-            height: `${RETICLE.h * 100}%`,
-            boxShadow: "0 0 0 9999px rgb(31 36 47 / 0.12)",
-          }}
-          aria-hidden
-        />
-        <span className="absolute top-2 left-2 rounded bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ochre">
-          {source === "camera" ? "Hold the plate inside the frame" : "Bundled sample image"}
-        </span>
-        {status.kind === "reading" ? (
-          <div className="absolute inset-x-0 bottom-0 h-1 bg-hairline">
-            <div className="h-full bg-steel transition-[width] duration-200" style={{ width: `${Math.round(status.progress * 100)}%` }} />
-          </div>
-        ) : null}
-      </div>
+      </Viewfinder>
+
       {source === "camera" && cameraError ? (
-        <p className="text-sm text-rust" role="alert">
-          {cameraError} Use the sample plate instead.
-        </p>
+        <Notice tone="rust" title={cameraError} role="alert">
+          Use the sample plate instead.
+        </Notice>
       ) : null}
 
-      <Button onClick={() => void read()} disabled={status.kind === "reading"} data-testid={`${testIdPrefix}-read`}>
-        {status.kind === "reading" ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <ScanLine className="size-4" aria-hidden />}
-        {status.kind === "reading" ? `Reading plate · ${Math.round(status.progress * 100)}%` : "Read the plate"}
-      </Button>
-      <p className="text-xs leading-5 text-muted">Reading runs on this device. The image is not uploaded.</p>
+      <div>
+        <Button onClick={() => void read()} loading={reading} data-testid={`${testIdPrefix}-read`}>
+          {reading ? null : <ScanLine {...ICON} aria-hidden />}
+          {reading ? `Reading plate · ${Math.round(status.progress * 100)}%` : "Read the plate"}
+        </Button>
+        <p className="mt-1.5 text-[11px] leading-snug text-slate-strong">Reading runs on this device. The image is not uploaded.</p>
+      </div>
 
-      {status.kind === "error" ? (
-        <p className="text-sm text-rust" role="alert">
-          {status.message}
-        </p>
-      ) : null}
+      {status.kind === "error" ? <Notice tone="rust" title={status.message} role="alert" /> : null}
 
       {status.kind === "read" ? (
         candidates.length === 0 ? (
-          <p className="text-sm text-rust" role="alert">
-            No serial-shaped text found. Move closer, steady the plate inside the frame and read again.
-          </p>
+          <Notice tone="rust" title="No serial-shaped text found." role="alert">
+            Move closer, steady the plate inside the ochre box and read again.
+          </Notice>
         ) : (
           <div className="space-y-3">
-            <p className="text-sm font-medium">Which of these is the serial?</p>
+            <p className="eyebrow">Which of these is the serial?</p>
             <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Serial candidates">
               {candidates.map((c) => {
                 const active = selected?.token === c.token;
@@ -207,8 +203,8 @@ export function PlateReader({
                     onClick={() => onSelect(c)}
                     data-testid={`${testIdPrefix}-candidate`}
                     className={cx(
-                      "num min-h-10 rounded-full border px-3.5 text-sm",
-                      active ? "border-ochre bg-ochre/10 text-ink" : "border-hairline bg-surface hover:border-ink/40",
+                      "focus-ring tabular min-h-10 rounded-chip border px-3 text-[12.5px] transition-colors duration-150",
+                      active ? "border-ochre/28 bg-ochre/7 text-ink" : "border-hairline-strong bg-card hover:bg-ink/[0.04]",
                     )}
                     title={c.reason}
                   >
@@ -218,20 +214,16 @@ export function PlateReader({
               })}
             </div>
             {selected ? (
-              <dl className="grid gap-x-4 gap-y-1 rounded-control border border-hairline bg-paper p-3 text-xs sm:grid-cols-[auto_1fr]">
-                <dt className="text-muted">As read</dt>
-                <dd className="num">{selected.token}</dd>
-                <dt className="text-muted">Canonical form</dt>
-                <dd className="num">{selected.normalised}</dd>
-                <dt className="text-muted">Identity</dt>
-                <dd className="num break-all">{shortHash(serialAssetId(selected.token), 14, 8)}</dd>
-                <dt className="text-muted">Equivalent readings</dt>
-                <dd>
-                  <span className="num">{equivalentReadings(selected.token).toLocaleString("en-US")}</span> ways to read this
-                  plate land on the same machine, because {CONFUSION_SETS.map((s) => s.join("/")).join(", ")} are read as
-                  one character each.
-                </dd>
-              </dl>
+              <div className="rounded-control border border-hairline bg-paper-raised px-3 py-2.5">
+                <MetricRow label="As read" value={selected.token} />
+                <MetricRow label="Canonical form" value={selected.normalised} />
+                <MetricRow label="Identity" value={shortHash(serialAssetId(selected.token), 10, 8)} title={serialAssetId(selected.token)} />
+                <MetricRow label="Equivalent readings" value={equivalentReadings(selected.token).toLocaleString("en-US")} />
+                <p className="pt-1 text-[11px] leading-snug text-slate-strong">
+                  Every one of those readings lands on the same machine, because {CONFUSION_SETS.map((s) => s.join("/")).join(", ")}{" "}
+                  are each read as one character.
+                </p>
+              </div>
             ) : null}
           </div>
         )
