@@ -128,7 +128,7 @@ export function captureFrames(video: HTMLVideoElement, durationMs = SWEEP_DURATI
   });
 }
 
-/** Bundled footage, used only when the device has no camera. Labelled wherever it is used. */
+/** Bundled footage, for the evaluator replay, the spoof, and a device with no camera. Labelled wherever it is used. */
 export function footageFrames(kind: "depth" | "flat"): GreyFrame[] {
   return renderScene(kind);
 }

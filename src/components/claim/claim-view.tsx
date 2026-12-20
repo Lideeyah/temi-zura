@@ -28,7 +28,7 @@ function sweepLedgerEntry(attempt: SweepAttempt) {
   }
   return {
     status: "ok" as const,
-    title: attempt.mode === "replayed" ? "Sweep passed on replayed sensors" : "Sweep passed",
+    title: attempt.mode === "replayed" ? "Sweep passed on labelled substitutes" : "Sweep passed",
     detail: attempt.mode === "replayed" ? `${metrics} · ${REPLAY_DISCLOSURE}` : metrics,
     hash: attempt.evidenceHash,
   };

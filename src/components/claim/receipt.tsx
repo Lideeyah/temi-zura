@@ -94,7 +94,7 @@ export function Receipt({ data }: { data: ReceiptData }) {
       {data.sweepMode === "replayed" ? (
         <Notice tone="ochre" title={<span data-testid="receipt-disclosure">{REPLAY_DISCLOSURE}</span>} />
       ) : null}
-      {data.camera === "footage" ? <Notice tone="ochre" title={FOOTAGE_DISCLOSURE} /> : null}
+      {data.camera === "footage" && data.sweepMode === "measured" ? <Notice tone="ochre" title={FOOTAGE_DISCLOSURE} /> : null}
 
       <div className="cascade rounded-control border border-hairline bg-card px-3.5 py-2.5">
         <Line label="Claimed loss" value={q.claimedLoss} />

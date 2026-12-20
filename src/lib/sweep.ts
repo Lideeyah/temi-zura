@@ -260,12 +260,15 @@ export const REFERENCE_PARALLAX: readonly { name: string; inputs: ParallaxInputs
 
 export const REFERENCE_TREMOR: readonly { name: string; sigma: number; score: number; pass: boolean }[] = [
   { name: "Resting on a surface", sigma: 0.00141, score: 14, pass: false },
-  { name: "Genuine handheld", sigma: 0.27571, score: 2757, pass: true },
+  { name: "Synthetic handheld trace", sigma: 0.27571, score: 2757, pass: true },
 ];
 
-/** Shown, word for word, in the banner, the receipt and the console whenever sensor telemetry is replayed. */
+/**
+ * Shown, word for word, under the sweep, in the console, on the receipt and in
+ * the ledger whenever the evaluator replay is used. It names both substitutes.
+ */
 export const REPLAY_DISCLOSURE =
-  "Sensor telemetry was replayed, not measured. This device has no accelerometer. A real claim from here is refused.";
+  "Replayed, not measured. A synthetic handheld trace replaced this device's motion sensors, and bundled sample footage replaced its camera frames. This device reported no motion sensors, so a real claim from it is refused.";
 
 /** Shown wherever bundled footage stands in for a camera the device does not have. */
 export const FOOTAGE_DISCLOSURE = "Camera frames came from bundled footage, not this device's camera.";

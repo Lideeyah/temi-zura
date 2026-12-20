@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Play, RotateCcw, ShieldAlert, Smartphone } from "lucide-react";
 import { JITTER_SCALE, MIN_JITTER_VARIANCE, MIN_PARALLAX_SCORE, PARALLAX_SCALE, SWEEP_DURATION_MS } from "@/lib/constants";
-import { recordedHandheldTrace } from "@/lib/footage";
+import { syntheticHandheldTrace, type SceneKind } from "@/lib/footage";
 import { sha256Hex } from "@/lib/hashing";
 import { captureFrames, captureMotion, footageFrames, openCamera, requestMotionPermission } from "@/lib/sweep-capture";
 import {
@@ -15,6 +15,7 @@ import {
   type GreyFrame,
   type SweepVerdict,
 } from "@/lib/sweep";
+import { FootagePlayer } from "../instruments/footage-player";
 import { SensorOscilloscope } from "../instruments/sensor-oscilloscope";
 import { Viewfinder } from "../instruments/viewfinder";
 import { Badge, Button, cx, ICON, MetricRow, Notice, StatusDot } from "../ui/primitives";
@@ -113,6 +114,8 @@ export function SweepPanel({
   const [progress, setProgress] = useState(0);
   const [attempts, setAttempts] = useState<SweepAttempt[]>([]);
   const [cameraState, setCameraState] = useState<"off" | "live" | "none">("off");
+  /** Bundled footage on screen while it stands in for the camera; null while the live camera is what the gates read. */
+  const [footage, setFootage] = useState<SceneKind | null>(null);
   const nextId = useRef(1);
 
   useEffect(
@@ -127,7 +130,8 @@ export function SweepPanel({
   const refusedForReal = measured !== undefined && !measured.verdict.pass;
   const replayOffered = refusedForReal && noSensors;
   const latest = attempts[0];
-  const usedFootage = attempts.some((a) => a.camera === "footage" && a.mode !== "spoof");
+  // The replay's own disclosure names the footage; this notice covers a real sweep on a device with no camera.
+  const usedFootage = attempts.some((a) => a.camera === "footage" && a.mode === "measured");
 
   async function ensureCamera(): Promise<HTMLVideoElement | null> {
     if (streamRef.current && videoRef.current) return videoRef.current;
@@ -149,6 +153,7 @@ export function SweepPanel({
     // Motion permission must be requested inside the tap on iOS.
     const motionAllowed = mode === "measured" ? requestMotionPermission() : Promise.resolve(false);
     setRunning(mode);
+    setFootage(mode === "spoof" ? "flat" : mode === "replayed" ? "depth" : null);
     onBusyChange?.(true);
     setProgress(0);
     trace.current = [];
@@ -163,8 +168,8 @@ export function SweepPanel({
         mode === "measured"
           ? captureMotion(SWEEP_DURATION_MS, (m) => trace.current.push(m))
           : new Promise<{ accel: number[]; rotationSamples: { rate: number; dtMs: number }[]; events: number }>((resolve) => {
-              // Replayed telemetry plays back at its recorded rate, so the trace is drawn as it would have been measured.
-              const recorded = recordedHandheldTrace();
+              // The synthetic trace plays back over the sweep window, so it is drawn as a measured one would be.
+              const recorded = syntheticHandheldTrace();
               let i = 0;
               const step = SWEEP_DURATION_MS / recorded.accel.length;
               const player = window.setInterval(() => {
@@ -181,6 +186,10 @@ export function SweepPanel({
         // A photograph of the machine held up to the camera: one flat plane.
         frames = footageFrames("flat");
         camera = "footage";
+      } else if (mode === "replayed") {
+        // The evaluator replay substitutes the camera too, so a stationary laptop can complete it. The disclosure names both.
+        frames = footageFrames("depth");
+        camera = "footage";
       } else {
         const video = await ensureCamera();
         if (video) {
@@ -189,6 +198,7 @@ export function SweepPanel({
         } else {
           frames = footageFrames("depth");
           camera = "footage";
+          setFootage("depth");
         }
       }
       const motionResult = await motionPromise;
@@ -213,7 +223,7 @@ export function SweepPanel({
       };
       console.info(`[Tèmi sweep] ${describe(attempt)}`);
       if (mode === "replayed") console.info(`[Tèmi sweep] ${REPLAY_DISCLOSURE}`);
-      if (camera === "footage" && mode !== "spoof") console.info(`[Tèmi sweep] ${FOOTAGE_DISCLOSURE}`);
+      if (camera === "footage" && mode === "measured") console.info(`[Tèmi sweep] ${FOOTAGE_DISCLOSURE}`);
       setAttempts((list) => [attempt, ...list]);
       onAttempt(attempt);
     } finally {
@@ -229,7 +239,11 @@ export function SweepPanel({
   const parallaxState: GateState = running ? "running" : latest ? (latest.verdict.parallax.pass ? "pass" : "fail") : "pending";
 
   const lastMode = running ?? latest?.mode;
-  const traceLabel = lastMode === "replayed" ? "Accelerometer · replayed" : lastMode === "spoof" ? "Accelerometer · spoof hand" : "Accelerometer · this device";
+  const traceLabel =
+    lastMode === "replayed" ? "Accelerometer · synthetic trace" : lastMode === "spoof" ? "Accelerometer · synthetic hand" : "Accelerometer · this device";
+  const measuredErrors = measured
+    ? [measured.verdict.tremor, measured.verdict.parallax].filter((g) => !g.pass).map((g) => (g as { error: string }).error)
+    : [];
 
   return (
     <div className="space-y-4">
@@ -237,10 +251,11 @@ export function SweepPanel({
         <div className="space-y-3">
           <Viewfinder
             live={Boolean(running)}
-            caption="On this device · nothing uploads"
+            caption={footage ? "Bundled sample footage · not this camera" : "On this device · nothing uploads"}
             overlay={
               <>
-                {cameraState !== "live" ? (
+                {footage ? <FootagePlayer kind={footage} playing={Boolean(running)} /> : null}
+                {cameraState !== "live" && !footage ? (
                   <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-6 text-center text-[12px] leading-snug text-paper/80">
                     <Smartphone {...ICON} aria-hidden />
                     {cameraState === "none"
@@ -318,7 +333,8 @@ export function SweepPanel({
           </Button>
         </div>
         <p className="mt-1.5 text-[11px] leading-snug text-slate-strong">
-          Attempt spoof points the sweep at a photograph of the machine: one flat plane, held in a genuine hand.
+          Attempt spoof points the sweep at bundled footage of a photograph: one flat plane, with a synthetic handheld trace
+          for the hand.
         </p>
       </div>
 
@@ -328,19 +344,26 @@ export function SweepPanel({
           data-testid="evaluator-banner"
           title={
             <span className="flex flex-wrap items-center gap-2">
-              <Badge tone="steel">Evaluator mode</Badge> This device reported no accelerometer and no gyroscope.
+              <Badge tone="steel">Evaluator mode</Badge> This device reported no motion sensors.
             </span>
           }
         >
           <p>
-            The real sweep above was refused, and that refusal is the gate working. Without a gyroscope the parallax score
-            cannot pass 800 against a floor of {MIN_PARALLAX_SCORE}, so a laptop is refused by construction. To see the approval
-            path, replay a recorded handheld motion trace. The camera stays live; only the accelerometer and gyroscope this
-            hardware does not have are substituted.
+            The real sweep on this device was refused, as measured:{" "}
+            <span className="tabular text-rust" data-testid="evaluator-measured">
+              {measuredErrors.join(" · ")}
+            </span>
+            . That refusal is the gate working. Without a gyroscope the parallax score cannot pass 800 against a floor of{" "}
+            {MIN_PARALLAX_SCORE}, so a laptop is refused by construction.
+          </p>
+          <p className="mt-2">
+            To see the approval path, replay the sweep with two labelled substitutes: a synthetic handheld trace in place of
+            the motion sensors, and bundled sample footage in place of the camera frames. The disclosure names both, here and
+            on the receipt.
           </p>
           <Button className="mt-3" variant="outline" onClick={() => void run("replayed")} loading={running === "replayed"} disabled={Boolean(running)} data-testid="sweep-replay">
             {running === "replayed" ? null : <RotateCcw {...ICON} aria-hidden />}
-            Replay sensor telemetry, labelled
+            Replay with labelled substitutes
           </Button>
         </Notice>
       ) : null}

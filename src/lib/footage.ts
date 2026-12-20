@@ -4,8 +4,9 @@
  * half. Panning a real camera across a real room moves the near layer faster.
  * A photograph or a screen moves as one plane.
  *
- * This footage is used by the test suite, by the browser test's fake camera, and
- * as a clearly labelled fallback when a device has no camera at all.
+ * This footage is used by the test suite, by the browser test's fake camera, by
+ * the labelled evaluator replay, and as a labelled fallback when a device has no
+ * camera at all.
  */
 
 import type { GreyFrame } from "./sweep";
@@ -89,8 +90,11 @@ export function renderScene(kind: SceneKind, frames = FOOTAGE_FRAMES): GreyFrame
   return Array.from({ length: frames }, (_, t) => renderFrame(spec, t));
 }
 
-/** A recorded handheld motion trace: acceleration magnitudes with sigma ≈ 0.2757 m/s². */
-export function recordedHandheldTrace(samples = 180): { accel: number[]; rotationRates: { rate: number; dtMs: number }[] } {
+/**
+ * A synthetic handheld motion trace, computed from sine curves. It is not a
+ * recording of any device. Acceleration magnitudes have sigma ≈ 0.2757 m/s².
+ */
+export function syntheticHandheldTrace(samples = 180): { accel: number[]; rotationRates: { rate: number; dtMs: number }[] } {
   const accel: number[] = [];
   const rotationRates: { rate: number; dtMs: number }[] = [];
   for (let i = 0; i < samples; i++) {
