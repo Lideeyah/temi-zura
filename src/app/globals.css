@@ -1,29 +1,45 @@
 @import "tailwindcss";
 
-/* Tactile paper. Every colour is declared once here. */
+/*
+ * Tèmi · Tactile Paper & Cool Slate.
+ * Every colour in the product is declared here. Flat pigments only: no
+ * gradients, no glows, no glass, and no shadows except where an element
+ * genuinely floats above the page.
+ */
 @theme {
+  /* Canvas: the page is warm, the cards are white. */
   --color-paper: #f4f1ea;
-  --color-surface: #faf8f2;
+  --color-paper-raised: #f9f8f6;
+  --color-card: #ffffff;
+
+  /* Ink and slate: the whole text hierarchy. */
   --color-ink: #1f242f;
+  --color-slate-strong: #4f5868;
+  --color-slate-soft: #7a8496;
+
+  /* Accents, desaturated, one meaning each. */
   --color-moss: #4a6b5d;
   --color-ochre: #8c733e;
   --color-rust: #8c4a4a;
   --color-steel: #4a627a;
-  --color-hairline: #e2ded2;
-  --color-muted: #6b6557;
-  --color-meta: #8a8578;
 
-  /* Light tints for text on the ink console panel. */
-  --color-console-pass: #9fc4b2;
-  --color-console-fail: #e0a9a9;
-  --color-console-note: #e6cf9a;
+  /* Hairlines: the structure of the interface. */
+  --color-hairline: rgba(31, 36, 47, 0.12);
+  --color-hairline-strong: rgba(31, 36, 47, 0.22);
 
-  --radius-card: 0.875rem;
-  --radius-control: 0.5rem;
+  /* Modal backdrop. */
+  --color-scrim: rgba(31, 36, 47, 0.42);
 
-  --shadow-paper: 0 1px 0 0 rgb(31 36 47 / 0.04), 0 1px 2px 0 rgb(31 36 47 / 0.04);
+  /* Ochre lightened for legibility against video. Used only inside the viewfinder reticle. */
+  --color-reticle-label: #e4cf9b;
 
-  --ease-paper: cubic-bezier(0.2, 0.7, 0.2, 1);
+  --radius-card: 4px;
+  --radius-control: 3px;
+  --radius-chip: 2px;
+  --radius-dot: 1px;
+
+  /* The slider thumb is one of two things that genuinely sits above the page. */
+  --shadow-thumb: 0 1px 2px rgba(31, 36, 47, 0.25);
 }
 
 @theme inline {
@@ -41,55 +57,122 @@
     background: var(--color-paper);
     color: var(--color-ink);
     font-family: var(--font-sans);
+    font-size: 13.5px;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
-    text-rendering: optimizeLegibility;
   }
 
   ::selection {
-    background: color-mix(in srgb, var(--color-ochre) 25%, transparent);
-  }
-
-  :focus-visible {
-    outline: 2px solid var(--color-ink);
-    outline-offset: 2px;
-    border-radius: 4px;
-  }
-
-  input[type="range"] {
-    accent-color: var(--color-ink);
+    background: rgba(74, 107, 93, 0.22);
   }
 }
 
 @layer utilities {
-  .num {
+  /* Every number, address, hash and code. Slashed zero so a serial's 0 never reads as O. */
+  .tabular {
     font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.01em;
+    font-feature-settings: "tnum" 1, "zero" 1;
   }
 
-  .label {
-    font-size: 0.6875rem;
-    line-height: 1rem;
-    letter-spacing: 0.08em;
+  /* Sits above every metric and every section. */
+  .eyebrow {
+    font-size: 10px;
+    line-height: 14px;
+    letter-spacing: 0.14em;
     text-transform: uppercase;
-    color: var(--color-muted);
     font-weight: 500;
+    color: var(--color-slate-soft);
   }
 
-  .paper-grain {
-    background-image: radial-gradient(rgb(31 36 47 / 0.035) 1px, transparent 1px);
-    background-size: 3px 3px;
+  .focus-ring:focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+  }
+
+  /* Ledger paper, pre-ruled. Behind empty states. */
+  .ruled {
+    background-image: repeating-linear-gradient(
+      to bottom,
+      transparent 0,
+      transparent 27px,
+      rgba(31, 36, 47, 0.045) 27px,
+      rgba(31, 36, 47, 0.045) 28px
+    );
+  }
+
+  /* The range control, one surface on every platform. */
+  .temi-range {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 28px;
+    background: transparent;
+    cursor: pointer;
+  }
+  .temi-range:focus-visible {
+    outline: none;
+  }
+  .temi-range::-webkit-slider-runnable-track {
+    height: 3px;
+    background: var(--color-hairline-strong);
+    border-radius: var(--radius-dot);
+  }
+  .temi-range::-moz-range-track {
+    height: 3px;
+    background: var(--color-hairline-strong);
+    border-radius: var(--radius-dot);
+  }
+  .temi-range::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    margin-top: -7.5px;
+    background: var(--color-ink);
+    border: 2px solid var(--color-paper);
+    border-radius: var(--radius-chip);
+    box-shadow: var(--shadow-thumb);
+  }
+  .temi-range::-moz-range-thumb {
+    width: 18px;
+    height: 18px;
+    background: var(--color-ink);
+    border: 2px solid var(--color-paper);
+    border-radius: var(--radius-chip);
+    box-shadow: var(--shadow-thumb);
+  }
+  /* An ink ring on an ink thumb is invisible, so this one ring is moss. */
+  .temi-range:focus-visible::-webkit-slider-thumb {
+    outline: 2px solid var(--color-moss);
+    outline-offset: 2px;
+  }
+  .temi-range:focus-visible::-moz-range-thumb {
+    outline: 2px solid var(--color-moss);
+    outline-offset: 2px;
+  }
+
+  /* The viewfinder pulse: the one animation that carries information. */
+  .reticle-pulse {
+    animation: reticle-pulse 1.6s ease-in-out infinite;
+  }
+}
+
+@keyframes reticle-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 0.85;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+  .reticle-pulse {
+    animation: none;
+    opacity: 0.85;
+  }
+  * {
     transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
   }
 }
