@@ -80,7 +80,7 @@ export function VaultDashboard() {
         </h1>
       </section>
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
         <Tile
           eyebrow="Dual reserve"
           title="Withdrawable now"
@@ -253,16 +253,32 @@ export function VaultDashboard() {
 function AssetCard({ asset }: { asset: RegisteredAsset }) {
   const Icon = asset.track === "machinery" ? Cog : Store;
   return (
-    <li className="flex items-start gap-3 rounded-control border border-hairline bg-paper-raised px-3.5 py-3">
-      <Icon {...ICON} className="mt-0.5 shrink-0 text-slate-strong" aria-hidden />
-      <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-3">
-          <p className="truncate text-[12.5px] font-medium">{asset.label}</p>
-          <Money kobo={asset.declaredValue} className="shrink-0 text-[11.5px]" />
+    <li className="rounded-control border border-hairline bg-paper-raised px-3.5 py-3">
+      <div className="flex items-start gap-3">
+        <Icon {...ICON} className="mt-0.5 shrink-0 text-slate-strong" aria-hidden />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-baseline justify-between gap-3">
+            <p className="truncate text-[12.5px] font-medium">{asset.label}</p>
+            <Money kobo={asset.declaredValue} className="shrink-0 text-[11.5px]" />
+          </div>
+          <div className="mt-2 border-t border-hairline pt-1">
+            {asset.track === "machinery" ? (
+              <>
+                <MetricRow label="Bound by" value="serial plate" />
+                {asset.serial ? <MetricRow label="Serial" value={asset.serial} /> : null}
+              </>
+            ) : (
+              <>
+                <MetricRow label="Bound by" value="H3 cell and meter" />
+                {asset.h3Index ? <MetricRow label="H3 cell" value={asset.h3Index} /> : null}
+                {asset.meterNumber ? <MetricRow label="Meter" value={asset.meterNumber} /> : null}
+                {asset.fixAccuracy !== undefined ? <MetricRow label="Fix at registration" value={`±${asset.fixAccuracy} m`} /> : null}
+              </>
+            )}
+            <MetricRow label="Registered" value={formatTimestamp(asset.registeredAt)} />
+            <MetricRow label="Asset id" value={shortHash(asset.assetId, 10, 6)} title={asset.assetId} />
+          </div>
         </div>
-        <p className="tabular mt-0.5 truncate text-[11px] text-slate-soft" title={asset.assetId}>
-          {shortHash(asset.assetId, 10, 6)} · {asset.track === "machinery" ? "serial plate" : "H3 cell and meter"}
-        </p>
       </div>
     </li>
   );
