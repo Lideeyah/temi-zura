@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState, type ReactNode } from "react";
-import { ArrowDownToLine, ArrowUpFromLine, Cog, FileWarning, Plus, Store } from "lucide-react";
+import { ArrowDownToLine, ArrowUpFromLine, Cog, Plus, Store } from "lucide-react";
 import {
   INSTANT_TIER2_CAP_BPS,
   LIFETIME_DEPOSIT_MULTIPLE,
@@ -70,8 +70,8 @@ export function VaultDashboard() {
   const pending = entries.filter((e) => e.kind === "settlement" && e.status === "pending");
 
   return (
-    <div className="mx-auto max-w-4xl space-y-3" data-testid="vault" data-merchant={merchant.id}>
-      <section className="pb-4">
+    <div className="space-y-3" data-testid="vault" data-merchant={merchant.id}>
+      <section className="pb-5">
         <p className="eyebrow">
           {merchant.market} · {merchant.trade}
         </p>
@@ -87,7 +87,7 @@ export function VaultDashboard() {
           aside={<Badge tone="moss">{formatBps(TIER1_WITHDRAWAL_FEE_BPS)} to withdraw</Badge>}
           className="lg:col-span-2"
         >
-          <div className="grid gap-6 sm:grid-cols-[1.2fr_1fr] sm:items-end">
+          <div className="grid gap-8 sm:grid-cols-[1.15fr_1fr]">
             <div>
               <p className="eyebrow">Tier 1 · yours</p>
               <Money
@@ -108,8 +108,9 @@ export function VaultDashboard() {
               </div>
             </div>
             <div>
+              <p className="eyebrow">Reserve composition</p>
               <div
-                className="flex h-1.5 overflow-hidden rounded-dot bg-hairline"
+                className="mt-3 flex h-1.5 overflow-hidden rounded-dot bg-hairline"
                 role="img"
                 aria-label={`Tier 1 is ${formatBps(tier1Share)} of your reserve`}
               >
@@ -147,11 +148,7 @@ export function VaultDashboard() {
           </div>
         </Tile>
 
-        <Tile
-          eyebrow="Rapid response"
-          title="Report a loss"
-          aside={<FileWarning {...ICON} className="text-slate-soft" aria-hidden />}
-        >
+        <Tile eyebrow="Rapid response" title="Report a loss">
           <MetricRow label="Mutual pool" value={<span data-testid="pool-balance">{formatMoney(demo.pool.balance)}</span>} />
           <MetricRow
             label={`One claim draws at most ${formatBpsShort(TIER2_DRAW_CAP_BPS)}`}
@@ -183,7 +180,7 @@ export function VaultDashboard() {
           eyebrow="Registered assets"
           title={`${book.assets.length} registered`}
           aside={
-            <Button variant="ghost" className="-mt-2 -mr-2 px-2.5" onClick={() => setSheet("register")} data-testid="open-register">
+            <Button variant="outline" className="px-3" onClick={() => setSheet("register")} data-testid="open-register">
               <Plus {...ICON} aria-hidden /> Register
             </Button>
           }

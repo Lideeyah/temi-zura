@@ -55,7 +55,7 @@ export function SplitSimulator() {
               <span className="tabular">{formatMoney(nairaToKobo(SIMULATOR_VALUE.min))}</span>
               <span className="tabular">{formatMoney(nairaToKobo(SIMULATOR_VALUE.max))}</span>
             </div>
-            <div className="mt-2.5 flex flex-wrap gap-1.5" role="group" aria-label="Preset assets">
+            <div className="mt-3 divide-y divide-hairline rounded-control border border-hairline" role="group" aria-label="Preset assets">
               {ASSET_PRESETS.map((preset) => {
                 const active = value === preset.value && category === preset.category;
                 return (
@@ -69,11 +69,12 @@ export function SplitSimulator() {
                     aria-pressed={active}
                     data-testid={`sim-preset-${preset.id}`}
                     className={cx(
-                      "focus-ring min-h-10 rounded-chip border px-2.5 text-[11.5px] transition-colors duration-150",
-                      active ? "border-ink bg-ink text-paper" : "border-hairline-strong bg-card text-slate-strong hover:bg-ink/[0.04]",
+                      "focus-ring flex min-h-10 w-full items-center justify-between gap-3 px-3 text-left text-[12px] transition-colors duration-150 first:rounded-t-control last:rounded-b-control",
+                      active ? "bg-ink text-paper" : "bg-card text-slate-strong hover:bg-ink/[0.04]",
                     )}
                   >
-                    {preset.label} · <span className="tabular">{formatMoney(preset.value)}</span>
+                    <span className="truncate">{preset.label}</span>
+                    <span className="tabular shrink-0">{formatMoney(preset.value)}</span>
                   </button>
                 );
               })}
@@ -84,6 +85,7 @@ export function SplitSimulator() {
             <p className="eyebrow">Category</p>
             <div className="mt-1.5">
               <Segmented
+                stretch
                 label="Category"
                 value={category}
                 onChange={setCategory}
