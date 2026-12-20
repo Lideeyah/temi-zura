@@ -104,7 +104,11 @@ export async function handlePaystackWebhook(input: {
   return { status: 200, body: { ok: true, credited: true, credit } };
 }
 
-/** In-memory credit store, one per server instance. Clients also reconcile against Paystack directly. */
+/**
+ * In-memory credit store, one per server instance. The deposit status route reads
+ * it first; when the webhook landed on another instance, it falls back to asking
+ * Paystack directly.
+ */
 export class MemoryCreditStore implements CreditStore {
   private readonly credits = new Map<string, RailCredit>();
   has(reference: string) {
@@ -113,8 +117,8 @@ export class MemoryCreditStore implements CreditStore {
   record(credit: RailCredit) {
     this.credits.set(credit.reference, credit);
   }
-  forCustomer(customerCode: string): RailCredit[] {
-    return [...this.credits.values()].filter((c) => c.customerCode === customerCode);
+  get(reference: string): RailCredit | undefined {
+    return this.credits.get(reference);
   }
   all(): RailCredit[] {
     return [...this.credits.values()];

@@ -1,24 +1,27 @@
 /** Shapes the rail routes return to the browser. */
 
-export interface AccountResponse {
+/** An account number Paystack issued for one deposit of one amount. It expires. */
+export interface DepositAccountResponse {
   ok: true;
-  status: "pending" | "assigned";
-  customerCode: string;
-  accountNumber?: string;
-  bankName?: string;
-  accountName?: string;
-}
-
-export interface CreditView {
   reference: string;
+  /** Exact amount to send, kobo. */
   amount: number;
-  paidAt: string;
-  source: "webhook" | "transaction";
+  accountNumber: string;
+  accountName: string;
+  bankName: string;
+  expiresAt: string;
 }
 
-export interface CreditsResponse {
+export interface DepositStatusResponse {
   ok: true;
-  credits: CreditView[];
+  reference: string;
+  state: "waiting" | "paid" | "failed";
+  /** Amount Paystack received, kobo, once paid. */
+  amount?: number;
+  paidAt?: string;
+  /** Which source confirmed it: the signed webhook, or a read-back from Paystack. */
+  confirmedBy?: "webhook" | "paystack";
+  paystackStatus?: string;
 }
 
 export type WithdrawResponse =
