@@ -57,19 +57,26 @@ npm run build
 
 | Variable | Where | Purpose |
 |---|---|---|
-| `PAYSTACK_SECRET_KEY` | Server only | Paystack **test** secret key. It is used to create customers and dedicated accounts, verify webhook signatures and attempt transfers. |
+| `PAYSTACK_SECRET_KEY` | Server only | Paystack **test** secret key. It is used to create bank-transfer charges, verify webhook signatures, read back a deposit's status and attempt transfers. |
 
 The key is read from `process.env` in route handlers and never reaches the browser. Do not commit it; `.env*` files are ignored. On Netlify, set it under **Site configuration → Environment variables**.
 
 Without the key, the app still works end to end on the seeded path. The rail routes answer `RailNotConfigured`, deposits can be simulated in-app (labelled as such), and withdrawals settle in-app.
 
-To receive transfers, point the Paystack test-mode webhook at:
+### How a deposit works
+
+1. The vault calls `POST /api/rail/deposit`, which calls Paystack's Charge API (`POST /charge`) with the merchant's email, the amount in kobo and a `bank_transfer.account_expires_at` 30 minutes ahead.
+2. Paystack answers `pending_bank_transfer` with an account number, account name and bank. **That number is for this one deposit of this exact amount and expires**; it is not a standing account the merchant keeps. The next deposit gets a new one.
+3. When Paystack marks the charge successful, it sends `charge.success` to the webhook. The panel shows a pending state meanwhile and resolves on its own; it does not ask anyone to go and pay from somewhere else. If the number expires unconfirmed, nothing is credited.
+4. The webhook verifies `x-paystack-signature` (HMAC-SHA512 over the raw body) before parsing, credits each Paystack reference once, and splits it 85/15. If the webhook is slow, the panel reads the transaction back from Paystack through `GET /api/rail/deposit?reference=…`.
+
+If the rail is off or a call fails, the vault says so and stays on the seeded path; deposits can still be simulated in-app.
+
+To receive confirmations, point the Paystack test-mode webhook at:
 
 ```
 https://<your-site>/api/rail/webhook
 ```
-
-Paystack's demo bank funds a dedicated account: sign in with account `123 000 164 4` and PIN `0000`, then transfer to the account number the vault shows.
 
 ## Credits
 
