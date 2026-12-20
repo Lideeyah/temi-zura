@@ -6,17 +6,33 @@ import { MemoryCreditStore, handlePaystackWebhook } from "@/lib/rail/webhook";
 // A throwaway HMAC key for tests. Not a Paystack key.
 const SECRET = "webhook-test-signing-key-not-a-real-credential";
 
+/** A charge.success event as Paystack sends it for a Charge API bank transfer. */
 function payload(reference: string, amount: number) {
   return JSON.stringify({
     event: "charge.success",
     data: {
+      id: 4099260516,
+      domain: "test",
+      status: "success",
       reference,
       amount,
-      currency: "NGN",
-      status: "success",
+      gateway_response: "Approved",
       paid_at: "2026-12-20T10:00:00.000Z",
-      channel: "dedicated_nuban",
-      customer: { customer_code: "CUS_demo" },
+      created_at: "2026-12-20T09:59:51.000Z",
+      channel: "bank_transfer",
+      currency: "NGN",
+      metadata: { merchantId: "mama-tunde", source: "temi-sandbox" },
+      fees: 0,
+      customer: { id: 181873746, email: "mama-tunde@example.com", customer_code: "CUS_demo" },
+      authorization: {
+        authorization_code: "AUTH_demo",
+        channel: "bank_transfer",
+        bank: null,
+        receiver_bank_account_number: "1238075049",
+        receiver_bank: "Test Bank",
+        sender_name: "Test Sender",
+        sender_bank: "Test Bank",
+      },
     },
   });
 }
@@ -39,7 +55,9 @@ describe("paystack webhook", () => {
     expect(result.body.credited).toBe(true);
     expect(result.body.credit?.split).toEqual({ tier1: n(85_000), tier2: n(15_000) });
     expect(result.body.credit?.reference).toBe("ref_100k");
-    expect(store.forCustomer("CUS_demo")).toHaveLength(1);
+    expect(result.body.credit?.event).toBe("charge.success");
+    expect(result.body.credit?.accountNumber).toBe("1238075049");
+    expect(store.get("ref_100k")?.amount).toBe(n(100_000));
   });
 
   it("a payload with a tampered body is rejected", async () => {
@@ -75,6 +93,7 @@ describe("paystack webhook", () => {
     expect(second.body.credited).toBe(false);
     expect(second.body.duplicate).toBe(true);
     expect(store.all()).toHaveLength(1);
+    expect(store.get("ref_twice")?.split.tier1).toBe(n(42_500));
   });
 
   it("verifies before parsing, so a signed non-JSON body is the only malformed case", async () => {
@@ -86,8 +105,26 @@ describe("paystack webhook", () => {
   it("ignores events that do not move money, and refuses when unconfigured", async () => {
     const store = new MemoryCreditStore();
     const body = JSON.stringify({ event: "transfer.success", data: { reference: "t1", amount: 100 } });
+    const pending = JSON.stringify({ event: "charge.pending", data: { reference: "t2", amount: 100 } });
+    expect((await deliver(store, pending)).body.ignored).toBe("charge.pending");
     expect((await deliver(store, body)).body.ignored).toBe("transfer.success");
     const unconfigured = await handlePaystackWebhook({ rawBody: utf8(body), signature: "00", secret: undefined, store });
     expect(unconfigured.status).toBe(503);
+  });
+});
+
+describe("charge.success edge cases", () => {
+  it("a charge.success without a usable amount is refused, not credited", async () => {
+    const store = new MemoryCreditStore();
+    const body = JSON.stringify({ event: "charge.success", data: { reference: "ref_bad", amount: -5, currency: "NGN" } });
+    expect((await deliver(store, body)).status).toBe(400);
+    expect(store.all()).toHaveLength(0);
+  });
+
+  it("a different reference for the same amount is a separate deposit", async () => {
+    const store = new MemoryCreditStore();
+    await deliver(store, payload("ref_a", n(20_000)));
+    await deliver(store, payload("ref_b", n(20_000)));
+    expect(store.all()).toHaveLength(2);
   });
 });
