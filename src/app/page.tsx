@@ -1,7 +1,8 @@
 import { ArrowRight, CalendarClock, FileX2, HandCoins, ShieldCheck, Smartphone, TimerOff, Wallet, Zap } from "lucide-react";
 import { Footer, TopBar } from "@/components/site/top-bar";
 import { SplitSimulator } from "@/components/split-simulator";
-import { Badge, ButtonLink, Card, ICON } from "@/components/ui/primitives";
+import { Badge, ButtonLink, Card, ICON, MetricRow } from "@/components/ui/primitives";
+import { seedState } from "@/lib/demo/seed";
 import {
   INSTANT_TIER2_CAP_BPS,
   LIFETIME_DEPOSIT_MULTIPLE,
@@ -15,6 +16,7 @@ import {
 import { formatBps, formatBpsShort, formatMoney, nairaToKobo } from "@/lib/format";
 
 const tier2Bps = 10_000 - TIER1_SPLIT_BPS;
+const seeded = seedState();
 
 const assurances = [
   { icon: Wallet, label: `${formatBpsShort(TIER1_SPLIT_BPS)} stays yours` },
@@ -170,9 +172,9 @@ export default function Home() {
           </div>
         </section>
 
-        {/* Closing. */}
+        {/* Closing: the copy names two merchants, so the right half shows them. */}
         <section className="border-t border-hairline">
-          <div className="mx-auto max-w-[1180px] px-5 py-14 sm:px-8 sm:py-20">
+          <div className="mx-auto grid max-w-[1180px] gap-10 px-5 py-14 sm:px-8 sm:py-20 lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-14">
             <div className="max-w-[46ch]">
               <Badge tone="ochre">Paystack test mode · no real money</Badge>
               <h2 className="mt-4 text-[26px] leading-[1.16] font-semibold tracking-[-0.03em] sm:text-[32px]">
@@ -185,6 +187,25 @@ export default function Home() {
                 Open the vault <ArrowRight {...ICON} aria-hidden />
               </ButtonLink>
             </div>
+            <ul className="grid gap-3 sm:grid-cols-2">
+              {Object.values(seeded.merchants).map((m) => (
+                <li key={m.id}>
+                  <Card className="p-5">
+                    <p className="eyebrow">
+                      {m.market} · {m.trade}
+                    </p>
+                    <h3 className="mt-1 text-[15px] font-semibold tracking-[-0.02em]">{m.name}</h3>
+                    <div className="mt-3 border-t border-hairline pt-1.5">
+                      <MetricRow label="Tier 1 · yours" value={formatMoney(m.book.tier1)} />
+                      <MetricRow label="Tier 2 · mutual" value={formatMoney(m.book.tier2Contributed)} tone="moss" />
+                      {m.book.assets.map((a) => (
+                        <MetricRow key={a.assetId} label={a.label} value={formatMoney(a.declaredValue)} />
+                      ))}
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
           </div>
         </section>
       </main>
